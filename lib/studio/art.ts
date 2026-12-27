@@ -63,3 +63,48 @@ export const barcode = (w: number, h: number, color: string, seed: number) => {
   }
   return `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${b}</svg>`).toString("base64")}`;
 };
+
+const rng = (seed: number) => {
+  let s = (seed * 2654435761 + 1013904223) >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return ((s ^ (s >>> 15)) >>> 0) / 4294967296;
+  };
+};
+/** A wall of tiles with simple shapes in the brand's colours. The cells in `free` stay plain, for an icon on top. */
+export function tiles(cols: number, rows: number, size: number, colors: string[], seed: number, free: number[] = []): { src: Promise<string>; cells: { x: number; y: number; bg: string }[] } {
+  const r = rng(seed + 3);
+  const cells: { x: number; y: number; bg: string }[] = [];
+  let body = "";
+  for (let i = 0; i < cols * rows; i++) {
+    const cx = i % cols, cy = Math.floor(i / cols), x = cx * size, y = cy * size;
+    // Neighbours never share a ground colour.
+    const beside = [cx ? cells[i - 1].bg : "", cy ? cells[i - cols].bg : ""];
+    const open = colors.filter((c) => !beside.includes(c));
+    const bg = (open.length ? open : colors)[Math.floor(r() * (open.length || colors.length))];
+    const rest = colors.filter((c) => c !== bg);
+    const fg = rest[Math.floor(r() * rest.length)] ?? bg, alt = rest.filter((c) => c !== fg)[0] ?? fg;
+    cells.push({ x, y, bg });
+    // Half a pixel wider, so no hairline shows between two tiles.
+    body += `<rect x="${x}" y="${y}" width="${size + 0.5}" height="${size + 0.5}" fill="${bg}"/>`;
+    const shape = Math.floor(r() * 8), turn = Math.floor(r() * 4) * 90;
+    if (free.includes(i)) continue;
+    const h = size / 2;
+    const art = [
+      `<path d="M0 0H${size}A${size} ${size} 0 0 1 0 ${size}Z" fill="${fg}"/>`,
+      `<path d="M0 0H${size}A${size} ${size} 0 0 1 0 ${size}Z" fill="${fg}"/><path d="M0 0H${h}A${h} ${h} 0 0 1 0 ${h}Z" fill="${alt}"/>`,
+      `<path d="M0 ${h}A${h} ${h} 0 0 1 ${size} ${h}Z" fill="${fg}"/><path d="M0 ${size}A${h} ${h} 0 0 1 ${size} ${size}Z" fill="${alt}"/>`,
+      `<circle cx="${h}" cy="${h}" r="${n(size * 0.36)}" fill="${fg}"/><circle cx="${h}" cy="${h}" r="${n(size * 0.15)}" fill="${bg}"/>`,
+      `<path d="M0 0L${size} ${size}H0Z" fill="${fg}"/>`,
+      Array.from({ length: 16 }, (_, k) => `<circle cx="${n(size * (0.14 + 0.24 * (k % 4)))}" cy="${n(size * (0.14 + 0.24 * Math.floor(k / 4)))}" r="${n(size * 0.055)}" fill="${fg}"/>`).join(""),
+      Array.from({ length: 4 }, (_, k) => `<rect x="0" y="${n(size * (0.125 + 0.25 * k) - size * 0.0625)}" width="${size}" height="${n(size * 0.125)}" fill="${fg}"/>`).join(""),
+      `<path d="M0 0A${h} ${h} 0 0 0 ${size} 0Z" fill="${fg}"/><path d="M0 ${size}A${h} ${h} 0 0 1 ${size} ${size}Z" fill="${fg}"/>`,
+    ][shape];
+    body += `<g transform="translate(${x} ${y}) rotate(${turn} ${h} ${h})">${art}</g>`;
+  }
+  return { src: png(`<svg xmlns="http://www.w3.org/2000/svg" width="${cols * size}" height="${rows * size}">${body}</svg>`), cells };
+}
+
+/** Fine dots, like the paper of a notebook. */
+export const dotted = (w: number, h: number, color: string, gap = 45) =>
+  png(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><pattern id="p" width="${gap}" height="${gap}" patternUnits="userSpaceOnUse"><circle cx="${gap / 2}" cy="${gap / 2}" r="2.6" fill="${color}"/></pattern></defs><rect width="100%" height="100%" fill="url(#p)"/></svg>`);

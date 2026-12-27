@@ -337,8 +337,10 @@ export async function storeBrand(form: FormData): Promise<{ error: string } | { 
       services: list("services", cur.services, 20, 90), facts: list("facts", cur.facts, 30), feedback: list("feedback", cur.feedback, 20), bannedPhrases: list("bannedPhrases", cur.bannedPhrases, 60, 60),
       hashtags: list("hashtags", cur.hashtags, 5, 40).map((h) => h.replace(/[^\p{L}\p{N}_]/gu, "")).filter(Boolean),
       colors: {
+        ...cur.colors,
         background: hex(form.get("colorBackground"), cur.colors.background), surface: hex(form.get("colorSurface"), cur.colors.surface), text: hex(form.get("colorText"), cur.colors.text),
         accent: hex(form.get("colorAccent"), cur.colors.accent), accent2: hex(form.get("colorAccent2"), cur.colors.accent2),
+        ...(form.has("colorAccent3") ? { accent3: hex(form.get("colorAccent3"), cur.colors.accent3 ?? "") || undefined, light: hex(form.get("colorLight"), cur.colors.light ?? "") || undefined } : {}),
       },
       layouts: form.has("layoutMode") ? (form.get("layoutMode") === "mine" ? form.getAll("layouts").map(String).filter(isLayout) : []) : cur.layouts,
     };

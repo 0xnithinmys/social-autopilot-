@@ -41,6 +41,10 @@ and only once.
 
 **Pictures.** The customer's own photos first, then free photos; a generated picture only when none fits. Most layouts need no picture.
 
+**Design.** 18 layouts, all drawn in code in the customer's five colours. Each cover is drawn in three layouts and one cheap AI look (about ₹0.15) picks the best, unless the customer fixed the layout. A layout rests for 8 posts, and a dark, light or full-colour card is not followed by the same. After changing a layout, run `npm run gallery` and save the images at 432x540 in `public/layouts`.
+
+**Beta.** The badge beside the name is `Beta` in `components/Kite.tsx`; the page title and the email header say it too.
+
 **The customer's photos.** Up to 60, added on the Brand or Create page. Each is described once by AI (a few paise) so Kite can match it to a
 post. On the Create page they can choose photos themselves: 1 for a single image, up to 7 in a document or designed set, up to 10 when posted
 as they are.
@@ -74,7 +78,7 @@ Without `SMTP_URL`, a development server prints the emails, codes included, in i
 3. **Email:** any SMTP service, with the sending domain set up.
 4. **Razorpay:** live keys, the webhook, and "recurring payments" switched on by Razorpay for UPI and cards. Test with test keys first.
 5. **LinkedIn:** an app with *Share on LinkedIn* and *Sign In with LinkedIn using OpenID Connect* (personal profiles, instant).
-   Company pages need the *Community Management API*, which LinkedIn reviews.
+   Company pages need the *Community Management API*, which LinkedIn reviews. They show "Coming soon" until you set `LINKEDIN_PAGES=1`.
 6. Privacy policy, terms and refund pages: LinkedIn and Razorpay ask for them.
 7. Check that the news sources in `lib/engine/feeds.ts` allow commercial use of their feeds.
 

@@ -13,7 +13,8 @@ export default function Form({ action, ...rest }: Omit<React.ComponentProps<"for
       action={action}
       onSubmit={(e) => {
         e.preventDefault();
-        const form = new FormData(e.currentTarget);
+        // With the button that was pressed, so a form can have a Back button that also keeps what was entered.
+        const form = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
         startTransition(() => action(form));
       }}
     />

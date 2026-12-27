@@ -5,7 +5,7 @@ import { changePostLayout } from "@/app/actions";
 import Form from "./Form";
 import { type PhotoItem, PhotoPicker } from "./Photos";
 import { Say } from "./Say";
-import { CATALOG, LAYOUT_IDS, type LayoutId } from "@/lib/studio/catalog";
+import { CATALOG, LAYOUT_IDS, type LayoutId, photoNames } from "@/lib/studio/catalog";
 
 const Tile = ({ id, children }: { id: LayoutId; children: React.ReactNode }) => (
   <label className="lay" title={`Best for ${CATALOG[id].best}`}>
@@ -83,7 +83,7 @@ export function ChangeLayout({ postId, current, hasPicture, photos }: { postId: 
           </Tile>
         ))}
       </div>
-      <p className="quiet">{hasPicture || mine ? "Changing the design uses no credits." : "Changing the design uses no credits. Bento, Poster, Split, Magazine and Arch need a new picture, so they take longer."}</p>
+      <p className="quiet">{hasPicture || mine ? "Changing the design uses no credits." : `Changing the design uses no credits. ${photoNames()} needs a new picture, so it takes longer.`}</p>
       <button className="btn ink" disabled={pending || (mine && !picked.length)}>{pending ? "Redrawing..." : "Use this design"}</button>
       <Say state={state} />
     </Form>

@@ -7,7 +7,8 @@ import type { Brand } from "./brand";
 import { q } from "./db";
 import { ask } from "./engine/ask";
 import { Meter } from "./engine/meter";
-import { contrast } from "./image/color";
+import { darken, fullColors } from "./engine/theme";
+import { contrast, mix } from "./image/color";
 import { saveImage } from "./image/render";
 import { wid } from "./tenant";
 
@@ -44,7 +45,7 @@ export function brandColors(css: string, themeColor: string | null): string[] {
   if (themeColor) add(themeColor.trim(), 25);
   const near = (a: string, b: string) => [1, 3, 5].reduce((s, i) => s + Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)), 0) < 70;
   const out: string[] = [];
-  for (const [h] of [...n].sort((a, b) => b[1] - a[1])) if (out.length < 3 && !out.some((x) => near(x, h))) out.push(h);
+  for (const [h] of [...n].sort((a, b) => b[1] - a[1])) if (out.length < 4 && !out.some((x) => near(x, h))) out.push(h);
   return out;
 }
 
@@ -154,8 +155,12 @@ export async function profileFrom(source: string): Promise<Profile> {
 export const colorsFrom = (found: string[], current: Brand["colors"]): Brand["colors"] => {
   if (!found.length) return current;
   const byDark = [...found].sort((a, b) => contrast(b, "#ffffff") - contrast(a, "#ffffff"));
-  const [main, second] = [found[0], found[1] ?? found[0]];
-  return { background: byDark[0], surface: byDark[0], text: "#ffffff", accent: main, accent2: second };
+  const main = found[0];
+  // A site with one colour gets a lighter tone of it, and the dark ground is always really dark.
+  const second = found[1] ?? mix(main, "#ffffff", 0.45);
+  const { accent3, light } = fullColors({ background: main, surface: main, text: "#ffffff", accent: main, accent2: second, accent3: found[2] });
+  const dark = darken(byDark[0]);
+  return { background: dark, surface: dark, text: "#ffffff", accent: main, accent2: second, accent3, light };
 };
 
 /** Makes new topics and stores them. Titles that already exist are skipped. Returns how many were added. */

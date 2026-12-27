@@ -41,6 +41,7 @@ globalThis.fetch = (async (input: any, init?: any) => {
       : step === "describe_photo" ? { about: `A baker ices cake number ${++n} in the shop` }
       : step === "read_document" ? { title: "Cake price list 2027", about: "A price list for wedding and birthday cakes, for families in Coimbatore.", facts: ["Wedding cakes start at Rs 4,500"] }
       : step === "choose_own_photo" ? { photo: props.photo.enum[0] }
+      : step === "choose_design" ? { best: props.best.enum[0], why: "Clear" }
       : step === "check_image" ? { ok: true, fault: "" }
       : step === "make_topics" ? { topics: Array.from({ length: 15 }, (_, i) => ({ title: `Made topic ${++n} ${i}`, service: props.topics.items.properties.service.enum[0] })) }
       : answers[props.poll ? "poll" : props.slides ? "document" : props.card ? "document" : "text"];

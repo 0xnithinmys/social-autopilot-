@@ -59,15 +59,18 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
           <h1>{title}</h1>
           <p className="lead">{about}</p>
           {sp.error && <p className="msg bad">{sp.error}</p>}
-          {step === 1 && <BusinessForm website={brand.website} />}
+          {step === 1 && <BusinessForm website={brand.website} done={u.step > 1} />}
           {step === 2 && <ReviewForm brand={brand} />}
           {step === 3 && <TopicsForm topics={topics} />}
-          {step === 4 && <PlanForm plan={plan} timeZone={brand.timeZone} platforms={platforms} credits={u.credits} today={localParts(new Date(), brand.timeZone).day} action={choosePlan} submit="Continue" busy="Saving..." />}
+          {step === 4 && <PlanForm plan={plan} timeZone={brand.timeZone} platforms={platforms} credits={u.credits} today={localParts(new Date(), brand.timeZone).day} action={choosePlan} submit="Continue" busy="Saving..." back />}
           {step === 5 && (
             <div className="stack">
               {linkedin && <p className="msg ok">Connected as {linkedin.account_name}.</p>}
               {activePlatforms().includes("linkedin") && <LinkedInChoice ready={platformConfigured("linkedin")} />}
               <form action={connectLater} className="row">
+                <Link className="btn big" href="/onboarding?step=4">
+                  Back
+                </Link>
                 <button className={linkedin ? "btn ink big" : "btn big"}>{linkedin ? "Continue" : "Connect later"}</button>
                 {!linkedin && <span className="quiet">Your posts wait as drafts until LinkedIn is connected.</span>}
               </form>
@@ -82,7 +85,12 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
                     You have {u.credits} free credits{linkedin ? `, and LinkedIn is connected as ${linkedin.account_name}` : ""}. Kite writes it now, in about a minute.
                   </p>
                 </div>
-                <button className="btn ink big">Write my first post</button>
+                <div className="row">
+                  <Link className="btn big" href="/onboarding?step=5">
+                    Back
+                  </Link>
+                  <button className="btn ink big">Write my first post</button>
+                </div>
               </form>
               <h2 className="then">Keep it going for the whole month</h2>
               <BuyCredits open={paymentsReady()} gstPercent={gstPercent()} contact={bill.contact ?? ""} hasAuto={!!bill.token_id} credits={u.credits} plan={plan} platforms={platforms} />

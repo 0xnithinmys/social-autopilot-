@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { ColorFields, CompanyFields, LogoField, OfferFields, VoiceFields } from "@/components/BrandFields";
+import ColorFields from "@/components/Colors";
+import { CompanyFields, LogoField, OfferFields, VoiceFields } from "@/components/BrandFields";
 import { LayoutSettings } from "@/components/LayoutPicker";
 import Form from "@/components/Form";
 import { Say } from "@/components/Say";
@@ -19,7 +20,6 @@ const Section = ({ title, about, children }: { title: string; about: string; chi
 );
 
 export default function BrandForm({ brand }: { brand: Brand }) {
-  const [c, setC] = useState(brand.colors);
   const [touched, setTouched] = useState(false);
   const [state, action, pending] = useActionState(async (prev: ActionState, form: FormData) => {
     const said = await saveBrandSettings(prev, form);
@@ -38,14 +38,7 @@ export default function BrandForm({ brand }: { brand: Brand }) {
         <VoiceFields brand={brand} />
       </Section>
       <Section title="Look" about="Your logo and colours, used on every image.">
-        <div className="swatch-card" style={{ background: c.background, color: c.text }} aria-hidden="true">
-          <b>
-            Your next post, <span style={{ color: c.accent }}>in your colours</span>
-          </b>
-          <small style={{ color: c.accent2 }}>{brand.companyName}</small>
-          <i style={{ background: c.accent }} />
-        </div>
-        <ColorFields brand={brand} onChange={(k, v) => setC((o) => ({ ...o, [k]: v }))} />
+        <ColorFields brand={brand} onTouch={() => setTouched(true)} />
         <LogoField key={`${brand.logoOnLight}${brand.logoOnDark}`} brand={brand} />
       </Section>
       <Section title="Designs" about="Let Kite choose for each post, or tick the ones you like.">

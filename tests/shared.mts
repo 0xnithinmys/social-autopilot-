@@ -16,7 +16,7 @@ const long: Card = {
   points: [{ icon: "doc", label: "Purchase reconciliation", note: "Every Monday" }, { icon: "cart", label: "Supplier confirmations", note: "₹10,000" }, { icon: "money", label: "Outstanding payments due", note: "Month end" }],
   stat: { value: "₹12.5 cr", label: "in unclaimed credit across small businesses" }, before: { title: "Last-minute panic filing", points: ["Invoices still missing", "Penalties keep growing"] }, after: { title: "Weekly reconciliation", points: ["Every invoice confirmed", "Everything filed on time"] },
 };
-const short: Card = { ...long, kicker: "GST", headline: "File early", highlight: "early", sub: "It costs less.", question: "When?", points: long.points.map((p) => ({ ...p, label: "Check", note: "" })), stat: { value: "", label: "" }, before: { title: "Late", points: ["Fees", "Stress"] }, after: { title: "Early", points: ["Calm", "Done"] } };
+export const short: Card = { ...long, kicker: "GST", headline: "File early", highlight: "early", sub: "It costs less.", question: "When?", points: long.points.map((p) => ({ ...p, label: "Check", note: "" })), stat: { value: "", label: "" }, before: { title: "Late", points: ["Fees", "Stress"] }, after: { title: "Early", points: ["Calm", "Done"] } };
 const pic = "data:image/svg+xml;base64," + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900"><rect width="900" height="900" fill="#88aabb"/></svg>').toString("base64");
 export const testLayouts = (from: number) => {
   for (const id of LAYOUT_IDS.slice(from, from + 3))

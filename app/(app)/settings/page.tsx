@@ -4,7 +4,7 @@ import { PageHead } from "@/components/PageHead";
 import { PlatformIcon } from "@/components/icons";
 import { listConnections } from "@/lib/accounts";
 import { withUser } from "@/lib/auth";
-import { activePlatforms, platformConfigured } from "@/lib/env";
+import { activePlatforms, linkedInPagesOpen, platformConfigured } from "@/lib/env";
 import { daysUntil, PLATFORM_LABEL } from "@/lib/format";
 import type { Org } from "@/lib/platforms/linkedin";
 import { chooseLinkedInPage, disconnect } from "../../actions";
@@ -41,7 +41,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                         {p === "linkedin" && (personal ? ", your own profile" : ", a company page")}.{" "}
                         {ended ? <b className="red">The access has ended. Connect again.</b> : left === null || c.has_refresh || p === "instagram" ? "The access renews by itself." : `The access lasts ${left} more days, then you sign in once more.`}
                       </p>
-                      {personal && <p className="quiet">LinkedIn does not share views and likes of personal posts with apps. As a company page, Kite can see them and learn from them.</p>}
+                      {personal && <p className="quiet">LinkedIn does not share views and likes of personal posts with apps. {linkedInPagesOpen() ? "As a company page, Kite can see them and learn from them." : "Posting as a company page is coming soon."}</p>}
                       {orgs.length > 1 && (
                         <form action={chooseLinkedInPage} className="join">
                           <select name="urn" defaultValue={c.account_id} aria-label="Company page">
@@ -55,12 +55,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                         </form>
                       )}
                       <div className="row">
-                        {p === "linkedin" && (
+                        {p === "linkedin" && (!personal || linkedInPagesOpen()) && (
                           <a className="btn" href={`/api/auth/linkedin/start?as=${personal ? "page" : "person"}`}>
                             {personal ? "Post as a company page" : "Post as myself"}
                           </a>
                         )}
-                        <a className={`btn${ended ? " ink" : ""}`} href={`/api/auth/${p}/start${p === "linkedin" ? `?as=${personal ? "person" : "page"}` : ""}`}>
+                        <a className={`btn${ended ? " ink" : ""}`} href={`/api/auth/${p}/start${p === "linkedin" ? `?as=${personal || !linkedInPagesOpen() ? "person" : "page"}` : ""}`}>
                           Connect again
                         </a>
                         <ActionButton action={disconnect.bind(null, p)} label="Disconnect" busy="Disconnecting..." className="btn plain red" ask={{ title: `Disconnect ${PLATFORM_LABEL[p]}?`, text: "Kite stops posting. Posts that are already out stay there.", yes: "Disconnect", danger: true }} />

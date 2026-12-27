@@ -52,6 +52,8 @@ export async function readBusiness(_prev: ActionState, form: FormData): Promise<
 /** Step 2: the customer corrects the profile; the topics are made from the corrected one. */
 export async function reviewBusiness(_prev: ActionState, form: FormData): Promise<ActionState> {
   const r = await storeBrand(form);
+  // Going back keeps what can be saved, and never stops at a mistake.
+  if (form.has("back")) redirect("/onboarding?step=1");
   if ("error" in r) return r;
   const bad = await withUser(async (): Promise<ActionState> => {
     const n = await q1<{ n: number }>("SELECT count(*)::int AS n FROM topics WHERE workspace_id = $1 AND source = 'ai'", [wid()]);
@@ -76,9 +78,10 @@ export async function keepTopics(_prev: ActionState, form: FormData): Promise<Ac
     if (!keep.length && !own.length) return { error: "Keep or write at least one topic." };
     await q("DELETE FROM topics WHERE workspace_id = $1 AND id = ANY ($2::uuid[]) AND NOT id = ANY ($3::uuid[])", [wid(), shown, keep]);
     await addTopics(own);
-    await reach(4);
+    if (!form.has("back")) await reach(4);
     return null;
   }, "verified");
+  if (form.has("back")) redirect("/onboarding?step=2");
   if (r) return r;
   redirect("/onboarding?step=4");
 }
@@ -86,6 +89,7 @@ export async function keepTopics(_prev: ActionState, form: FormData): Promise<Ac
 /** Step 4: how often, what and when. */
 export async function choosePlan(_prev: ActionState, form: FormData): Promise<ActionState> {
   const r = await storePlan(form);
+  if (form.has("back")) redirect("/onboarding?step=3");
   if ("error" in r) return r;
   await withUser(() => reach(5), "verified");
   redirect("/onboarding?step=5");

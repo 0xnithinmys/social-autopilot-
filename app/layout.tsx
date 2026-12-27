@@ -9,7 +9,7 @@ import "./styles/pages.css";
 const anek = localFont({ src: "../assets/fonts/AnekLatin.woff2", weight: "100 800", declarations: [{ prop: "font-stretch", value: "75% 125%" }], variable: "--anek", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "Kite", template: "%s · Kite" },
+  title: { default: "Kite Beta", template: "%s · Kite Beta" },
   description: "LinkedIn posts for your business: written, designed and posted for you.",
   robots: { index: false, follow: false },
 };

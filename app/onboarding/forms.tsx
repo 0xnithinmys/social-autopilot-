@@ -1,16 +1,20 @@
 "use client";
 
+import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
 import type { Brand } from "@/lib/brand";
 import { suggestTopics } from "@/app/actions";
-import { ColorFields, CompanyFields, LogoField, OfferFields } from "@/components/BrandFields";
+import { Back } from "@/components/Back";
+import { CompanyFields, LogoField, OfferFields } from "@/components/BrandFields";
+import ColorFields from "@/components/Colors";
 import Form from "@/components/Form";
 import { Say } from "@/components/Say";
 import { keepTopics, readBusiness, reviewBusiness } from "./actions";
 
-export function BusinessForm({ website }: { website: string }) {
+/** `done`: the business was read before, so the customer can go on without reading it again, which would replace their changes. */
+export function BusinessForm({ website, done }: { website: string; done: boolean }) {
   const [state, action, pending] = useActionState(readBusiness, null);
-  const [how, setHow] = useState<"site" | "about">("site");
+  const [how, setHow] = useState<"site" | "about">(done && !website ? "about" : "site");
   return (
     <Form action={action} className="stack">
       <div className="tabs" role="radiogroup" aria-label="How Kite learns about you">
@@ -42,8 +46,13 @@ export function BusinessForm({ website }: { website: string }) {
       </div>
       <div className="row">
         <button className="btn ink big" disabled={pending}>
-          {pending ? "Reading, about 15 seconds..." : "Continue"}
+          {pending ? "Reading, about 15 seconds..." : done ? "Read it again" : "Continue"}
         </button>
+        {done && !pending && (
+          <Link className="btn big" href="/onboarding?step=2">
+            Keep my details, next
+          </Link>
+        )}
         <Say state={state} />
       </div>
     </Form>
@@ -65,6 +74,7 @@ export function ReviewForm({ brand }: { brand: Brand }) {
         <button className="btn ink big" disabled={pending}>
           {pending ? "Making your topic list, about 15 seconds..." : "This is right, continue"}
         </button>
+        <Back disabled={pending} />
         <Say state={state} />
       </div>
     </Form>
@@ -98,6 +108,7 @@ export function TopicsForm({ topics }: { topics: { id: string; title: string; se
         <button className="btn ink big" disabled={pending}>
           {pending ? "Saving..." : "Save topics and continue"}
         </button>
+        <Back disabled={pending} />
         <button type="button" className="btn big" onClick={() => startTransition(() => suggest())} disabled={thinking}>
           {thinking ? "Thinking..." : "Suggest more"}
         </button>

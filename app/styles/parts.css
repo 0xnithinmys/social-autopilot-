@@ -6,6 +6,7 @@ body:has(.sky.dusk) { --top-bg: #f3a67c; }
 body:has(.sky.night) { --top-bg: #15213c; --top-ink: #fff; }
 .logo { display: inline-flex; align-items: center; gap: 7px; font-size: 25px; font-weight: 750; font-stretch: 90%; letter-spacing: -.02em; text-decoration: none; line-height: 1; }
 .logo svg { margin-top: -5px; }
+.beta { align-self: center; margin: -5px 0 0 1px; padding: 4px 7px 2px; border-radius: 20px; background: var(--saffron); color: var(--ink); font-size: 12px; font-style: normal; font-weight: 700; font-stretch: 100%; letter-spacing: 0; line-height: 1; }
 .top { position: sticky; top: 0; z-index: 20; color: var(--top-ink); background: var(--top-bg); }
 .top-in { max-width: 1240px; margin: auto; padding: 0 28px; height: 68px; display: flex; align-items: center; gap: 30px; }
 .top nav { display: flex; gap: 4px; }

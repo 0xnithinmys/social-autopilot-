@@ -1,6 +1,6 @@
 import "server-only";
 import { type Account, getAccount, saveAccount, secondsFromNow } from "../accounts";
-import { appUrl, env, envOr } from "../env";
+import { appUrl, env, envOr, linkedInPagesOpen } from "../env";
 import { pdfFromJpegs } from "../pdf";
 import type { Kind } from "../pricing";
 
@@ -22,7 +22,7 @@ const SCOPES: Record<LinkedInMode, string[]> = {
 };
 export const parseMode = (v: unknown): LinkedInMode | null => (v === "person" || v === "page" ? v : null);
 /** Default when nothing was chosen: LINKEDIN_POST_AS, else the member's own profile, which needs no LinkedIn review. */
-export const defaultMode = (): LinkedInMode => parseMode(process.env.LINKEDIN_POST_AS?.trim()) ?? "person";
+export const defaultMode = (): LinkedInMode => (linkedInPagesOpen() ? parseMode(process.env.LINKEDIN_POST_AS?.trim()) : null) ?? "person";
 export const isPersonal = (a: { accountId: string }) => a.accountId.startsWith("urn:li:person:");
 
 export const redirectUri = () => `${appUrl()}/api/auth/linkedin/callback`;

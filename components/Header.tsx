@@ -7,7 +7,7 @@ import { logout } from "@/app/(auth)/actions";
 import { runway, type Plan } from "@/lib/plan";
 import Bell from "./Bell";
 import { IconBrand, IconCalendar, IconHome, IconList, IconPlus, IconPosts } from "./icons";
-import { KiteMark, Spool } from "./Kite";
+import { Beta, KiteMark, Spool } from "./Kite";
 import { useLive } from "./Live";
 import { openTopUp } from "./TopUp";
 
@@ -29,9 +29,10 @@ export default function Header({ name, email, admin, plan, platforms }: { name: 
     <>
       <header className="top">
         <div className="top-in">
-          <Link href="/" className="logo" aria-label="Kite, home">
+          <Link href="/" className="logo" aria-label="Kite beta, home">
             <KiteMark size={30} />
             Kite
+            <Beta />
           </Link>
           <nav aria-label="Main">
             {PAGES.map(({ href, label }) => (

@@ -5,6 +5,7 @@ import type { ActionState } from "@/app/actions";
 import { addDays, cleanPlan, describePlan, isPostingDay, MAX_PER_DAY, monthly, type Plan, runway, weekdayOf } from "@/lib/plan";
 import { creditsFor, type Kind, KIND_IDS, KINDS, PACKS, rupees } from "@/lib/pricing";
 import { KindArt } from "./Kite";
+import { Back } from "./Back";
 import Form from "./Form";
 import { Say } from "./Say";
 
@@ -13,8 +14,8 @@ const WEEK = [[1, "Mon"], [2, "Tue"], [3, "Wed"], [4, "Thu"], [5, "Fri"], [6, "S
 const START = ["09:00", "13:00", "17:00"];
 
 /** How often, what and when to post, with the next five weeks drawn as you choose. */
-export default function PlanForm({ plan: saved, timeZone, platforms, credits, today, action, submit, busy }: {
-  plan: Plan; timeZone: string; platforms: number; credits: number; today: string; action: (prev: ActionState, form: FormData) => Promise<ActionState>; submit: string; busy: string;
+export default function PlanForm({ plan: saved, timeZone, platforms, credits, today, action, submit, busy, back }: {
+  plan: Plan; timeZone: string; platforms: number; credits: number; today: string; action: (prev: ActionState, form: FormData) => Promise<ActionState>; submit: string; busy: string; back?: boolean;
 }) {
   const [state, run, pending] = useActionState(action, null);
   const [p, setP] = useState<Plan>(saved);
@@ -29,6 +30,8 @@ export default function PlanForm({ plan: saved, timeZone, platforms, credits, to
   const perDay = p.mode === "every" ? 1 : p.perDay;
   const plan = useMemo(() => cleanPlan({ ...p, perDay, times: fixed ? times.slice(0, perDay) : [] }), [p, perDay, fixed, times]);
   const others = all.filter((z) => !ZONES.some(([x]) => x === z));
+  // The button always works; what is missing is said in words, here and by the server.
+  const missing = !p.kinds.length ? "Tick at least one kind of post." : p.mode === "weekdays" && !p.weekdays.length ? "Choose at least one day." : "";
   const twice = fixed && new Set(times.slice(0, perDay)).size < perDay;
 
   return (
@@ -74,16 +77,27 @@ export default function PlanForm({ plan: saved, timeZone, platforms, credits, to
 
         <fieldset>
           <legend>Which kinds?</legend>
-          <p>Kite takes turns between them, and leans towards the ones your audience likes.</p>
+          <p>Tick every kind you want. Kite takes turns between them, and leans towards the ones your audience likes.</p>
           <div className="kinds small">
             {KIND_IDS.map((k: Kind) => (
               <label key={k}>
                 <input type="checkbox" checked={p.kinds.includes(k)} onChange={() => set({ kinds: toggle(p.kinds, k) })} />
+                <i className="tick-mark" aria-hidden="true" />
                 <KindArt kind={k} />
                 <b>{KINDS[k].name}</b>
                 <span>{creditsFor(k, platforms)} credits</span>
               </label>
             ))}
+          </div>
+          <div className="row">
+            <p className={p.kinds.length ? "quiet" : "msg bad"} aria-live="polite">
+              {p.kinds.length ? `${p.kinds.length} of ${KIND_IDS.length} chosen` : "Nothing is ticked. Tick at least one kind to continue."}
+            </p>
+            {p.kinds.length < KIND_IDS.length && (
+              <button type="button" className="btn sm" onClick={() => set({ kinds: [...KIND_IDS] })}>
+                Choose all
+              </button>
+            )}
           </div>
         </fieldset>
 
@@ -134,10 +148,14 @@ export default function PlanForm({ plan: saved, timeZone, platforms, credits, to
 
       <aside className="plan-side">
         <Weeks plan={{ ...plan, anchor: saved.mode === "every" && saved.every === plan.every ? plan.anchor : today }} today={today} credits={credits} platforms={platforms} />
-        <button className="btn ink big wide" disabled={pending || !p.kinds.length || (p.mode === "weekdays" && !p.weekdays.length)}>
-          {pending ? busy : submit}
-        </button>
-        <Say state={state} />
+        {missing && <p className="msg bad">{missing}</p>}
+        <div className="plan-go">
+          <button className="btn ink big wide" disabled={pending}>
+            {pending ? busy : submit}
+          </button>
+          {back && <Back disabled={pending} />}
+        </div>
+        {!missing && <Say state={state} />}
       </aside>
     </Form>
   );

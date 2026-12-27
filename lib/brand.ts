@@ -26,7 +26,8 @@ export type Brand = {
   facts: string[];
   /** Standing rules from the owner's feedback on earlier posts. The Writer, Designer and Art Director all follow them. */
   feedback: string[];
-  colors: { background: string; surface: string; text: string; accent: string; accent2: string };
+  /** accent: main colour, accent2 and accent3: the others, background: the dark ground, light: the light ground */
+  colors: { background: string; surface: string; text: string; accent: string; accent2: string; accent3?: string; light?: string };
   /** Layouts the customer likes; the agent picks among them. Empty = automatic, all layouts. */
   layouts?: string[];
   /** Logo shown on dark backgrounds / light backgrounds. Paths under /public or https URLs. */

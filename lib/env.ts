@@ -24,6 +24,9 @@ export function platformConfigured(platform: "linkedin" | "instagram"): boolean 
     : Boolean(process.env.INSTAGRAM_APP_ID && process.env.INSTAGRAM_APP_SECRET);
 }
 
+/** Posting as a company page needs LinkedIn's approval (Community Management API). Until then it is shown as coming soon. */
+export const linkedInPagesOpen = () => process.env.LINKEDIN_PAGES?.trim() === "1";
+
 /** Platforms customers can use. LinkedIn only at launch; add "instagram" to PLATFORMS to open it. */
 export function activePlatforms(): ("linkedin" | "instagram")[] {
   const want = envOr("PLATFORMS", "linkedin").toLowerCase().split(/[,\s]+/);

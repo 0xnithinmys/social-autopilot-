@@ -70,13 +70,3 @@ export const LogoField = ({ brand }: { brand: Brand }) => {
     </div>
   );
 };
-export const ColorFields = ({ brand, onChange }: { brand: Brand; onChange?: (k: keyof Brand["colors"], v: string) => void }) => (
-  <div className="colors">
-    {([["colorAccent", "accent", "Main colour"], ["colorAccent2", "accent2", "Second colour"], ["colorBackground", "background", "Dark background"]] as const).map(([name, key, label]) => (
-      <label className="swatch" key={name}>
-        <input name={name} type="color" defaultValue={brand.colors[key]} onChange={(e) => onChange?.(key, e.target.value)} />
-        {label}
-      </label>
-    ))}
-  </div>
-);

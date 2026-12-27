@@ -21,7 +21,7 @@ import * as linkedin from "./platforms/linkedin";
 import { creditsFor, type Kind, KINDS, maxPhotos } from "./pricing";
 import { chooseSlot, engagementScore, hash, localParts, writeAt, zonedToUtc } from "./schedule";
 import { Run } from "./status";
-import { CATALOG, type LayoutId } from "./studio/catalog";
+import { CATALOG, type LayoutId, photoNames } from "./studio/catalog";
 import { inWorkspace, wid } from "./tenant";
 import type { AgentTrace, Platform, PostRow, Topic } from "./types";
 
@@ -491,7 +491,7 @@ export async function changeLayout(id: string, layout: LayoutId, photoId?: strin
   const { brand } = await getSettings();
   const mine = photoId ? await photoData(photoId) : null;
   if (photoId && !mine) return { error: "That photo is no longer there. Choose another one." };
-  if (mine && !CATALOG[layout].picture) return { error: `The ${CATALOG[layout].name} design has no photo. Choose Bento, Poster, Split, Magazine or Arch.` };
+  if (mine && !CATALOG[layout].picture) return { error: `The ${CATALOG[layout].name} design has no photo. Choose ${photoNames()}.` };
   const row = st.pictureId && !mine ? await q1<{ data: Buffer }>("SELECT data FROM images WHERE id = $1 AND workspace_id = $2", [st.pictureId, wid()]) : null;
   const old = mine ?? (row ? `data:image/jpeg;base64,${Buffer.from(row.data).toString("base64")}` : "");
   const { design, cost } = await restyle(brand, st, layout, st.look as Look, old, { list: old || !CATALOG[layout].picture ? [] : await listPhotos() });

@@ -77,7 +77,7 @@ export type Content = { linkedin: string; instagram: string; card: Card; picture
 const pair = (what: string, eg: string) => S.obj({ title: S.str(`${what}, 1-3 words, e.g. '${eg}'`), points: S.arr(S.str("2-4 words"), "Exactly 2") });
 /** Every platform in use gets its text. A card is only written for posts that show one. */
 const needsCard = (kind: Kind, platforms: Platform[]) => (kind !== "text" && kind !== "poll") || platforms.includes("instagram");
-const SLIDE = (t: string) => S.obj({ title: S.str(`${t}, 2-7 words, at most 42 characters`), text: S.str("One or two plain sentences, 60-150 characters, that add the how, why or example") });
+const SLIDE = (t: string) => S.obj({ icon: S.enum(ICON_NAMES), title: S.str(`${t}, 2-7 words, at most 42 characters`), text: S.str("One or two plain sentences, 60-150 characters, that add the how, why or example") });
 /** One set of words that every layout can draw, so a post can switch layout without paying for new words. */
 const CARD = {
   card: S.obj({
@@ -101,7 +101,7 @@ const schemaFor = (kind: Kind, platforms: Platform[]) =>
     ...(platforms.includes("instagram") ? { instagram: S.str() } : {}),
     ...(needsCard(kind, platforms) ? CARD : {}),
     ...(hasSlides(kind)
-      ? { slides: S.arr(SLIDE("The point of this page"), "4 to 6 pages between the cover and the last page. Each makes one point and makes the reader want the next"), closing: S.obj({ title: S.str("The one thing to remember or do, 3-7 words, at most 42 characters"), text: S.str("One sentence: why to save this or what to do next, at most 110 characters") }) }
+      ? { slides: S.arr(SLIDE("The point of this page"), "4 to 6 pages between the cover and the last page. Each makes one point and makes the reader want the next. Give each page a different icon that shows its point"), closing: S.obj({ title: S.str("The one thing to remember or do, 3-7 words, at most 42 characters"), text: S.str("One sentence: why to save this or what to do next, at most 110 characters") }) }
       : {}),
     ...(kind === "poll" ? { poll: S.obj({ question: S.str("At most 130 characters. Easy to answer in two seconds, and the reader cares what others say"), options: S.arr(S.str("1-4 words, at most 28 characters"), "3 or 4 answers that cover everyone; the last may be 'Other, in comments'") }) } : {}),
   });
