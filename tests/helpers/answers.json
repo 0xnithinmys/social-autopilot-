@@ -1,0 +1,103 @@
+{
+ "document": {
+  "linkedin": "April 2027 could bring some of the GST tied up in your equipment back into your business as cash.\n\nET Small Biz reports that capital goods are scheduled to enter the GST refund mechanism in phases. The change concerns businesses that build up GST credit because their inputs are taxed at a higher rate than what they sell. Buying a machine on its own won't qualify you for a refund.\n\nIf you're weighing up an equipment purchase, don't count a possible refund as cash available to pay the supplier. We work with small shops and traders, and we'd start with a simpler question: can you find the GST invoice for the last machine you bought?\n\nSwipe for a short checklist you can use at your next GST return review.\n\nIf you'd like to discuss how this may apply to your business, email us at hello@sampleandco.example.\n\n#SampleAndCo #GSTIndia #SmallBusiness",
+  "card": {
+   "kicker": "GST refunds",
+   "headline": "Track equipment GST before refunds expand",
+   "highlight": "equipment GST",
+   "sub": "A purchase record helps you check eligibility without assuming a refund.",
+   "question": "Could I get a GST refund on my shop equipment?",
+   "points": [
+    {
+     "icon": "invoice",
+     "label": "Keep supplier invoices",
+     "note": "On purchase"
+    },
+    {
+     "icon": "doc",
+     "label": "Log equipment GST",
+     "note": "Asset record"
+    },
+    {
+     "icon": "search",
+     "label": "Check refund rules",
+     "note": "Before claim"
+    }
+   ],
+   "stat": {
+    "value": "2027",
+    "label": "Capital goods refund rollout begins"
+   },
+   "before": {
+    "title": "Scattered records",
+    "points": [
+     "Invoices hard to find",
+     "Refund assumed upfront"
+    ]
+   },
+   "after": {
+    "title": "Equipment register",
+    "points": [
+     "Invoices linked to purchases",
+     "Eligibility checked first"
+    ]
+   }
+  },
+  "picture": "Photograph a Jaipur shop owner at a small counter beside a newly installed packaging machine, slipping the supplier invoice into a plain folder with the printed side hidden. Use warm morning light from the shopfront and an unhurried mood. Keep the owner as the clear subject, with calm wall space to one side and no visible branding.",
+  "photoSearches": [
+   "Jaipur shop owner",
+   "Indian shop counter",
+   "shop owner paperwork"
+  ],
+  "imageAlt": "A Jaipur shop owner files an invoice at the counter beside a packaging machine.",
+  "slides": [
+   {
+    "title": "Start with the credit balance",
+    "text": "Credit can build up when your inputs are taxed at a higher rate than the goods you sell. That is the gap this change addresses."
+   },
+   {
+    "title": "Keep the equipment invoice",
+    "text": "When you buy plant, machinery or shop equipment, file the supplier's GST invoice where you can find it at return time."
+   },
+   {
+    "title": "Record GST separately",
+    "text": "In your asset register or purchase sheet, note the equipment name, invoice date and number, supplier GSTIN and GST amount."
+   },
+   {
+    "title": "Match the invoice at return time",
+    "text": "Check the invoice against GSTR-2B and note whether you claimed the credit. A mismatch is easier to follow up while the purchase is recent."
+   },
+   {
+    "title": "Check before counting the cash",
+    "text": "The rollout is phased. Check which purchases and credit periods the rules cover before including a refund in your cash plan."
+   }
+  ],
+  "closing": {
+   "title": "Start with your latest invoice",
+   "text": "Save this for your next GST return review and check that the invoice is linked to your purchase record."
+  }
+ },
+ "poll": {
+  "linkedin": "Book a dental check-up before work and school fill your calendar.\n\nA routine check-up and cleaning can help catch small problems early. Look for a slot with some breathing room so it's easier to keep.\n\nThis week, open your calendar and find a gap between work and school commitments. Ask the clinic about booking the check-up and cleaning together. Add the visit to your calendar once it's confirmed.\n\nVote below and tell us why in the comments.\n\nWe're open on Sundays. To book, visit https://sampledental.example\n\n#SampleDentalCare #Pune #DentalCare",
+  "picture": "",
+  "photoSearches": [],
+  "imageAlt": "",
+  "slides": [],
+  "poll": {
+   "question": "What makes an appointment easier to keep on a busy week?",
+   "options": [
+    "A weekday slot",
+    "A weekend slot",
+    "Any slot booked ahead",
+    "Other, in comments"
+   ]
+  }
+ },
+ "text": {
+  "linkedin": "1 stolen WhatsApp Web session can put a fake invoice in your customer's chat.\nIt can come from your own business account, without the thief needing your password.\n\nThe Hacker News reported that WA Sync malware can copy an active WhatsApp Web login, giving thieves access to your chats. It can also steal browser cookies and saved passwords.\n\nIf you send invoices from the computer at your shop counter, open WhatsApp on your phone and go to Linked Devices. Log out any computer you don't recognise or no longer use. If staff share that computer, don't leave your business WhatsApp signed in after invoicing.\n\nGive customers a simple rule: if an invoice shows new bank details, call the shop on the number they already have before paying.\n\nWe work with small shops and traders. If you'd like help setting up a simple invoice check, email hello@sampleandco.example.\n\n#SampleAndCo #Bookkeeping #SmallBusinessIndia",
+  "picture": "",
+  "photoSearches": [],
+  "imageAlt": "",
+  "slides": []
+ }
+}

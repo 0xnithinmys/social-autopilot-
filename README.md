@@ -1,0 +1,81 @@
+# Kite for customers (SaaS)
+
+Customers sign up, Kite learns their business from their website, and then writes, designs and posts on LinkedIn on the
+plan they choose. They pay with credits.
+
+This is a separate project. The live `social-autopilot` app and its two sites do not use this code or this database.
+
+## What a customer does
+
+1. Signs up and confirms the email address (40 free credits).
+2. Gives a website address, or describes the business. Kite fills in services, facts, colours and logo.
+3. Ticks topics and adds their own. Kite adds more when the list runs low.
+4. Chooses how often (1 to 3 a day, chosen weekdays, or every 2 to 30 days), which post types, and the time.
+5. Connects LinkedIn as a person or a company page.
+6. Recharges, by hand or automatically by UPI Autopay or card.
+
+## Where things are
+
+| What | Where |
+|---|---|
+| Prices, packs, credits per post type | `lib/pricing.ts` |
+| How often and which type comes next | `lib/plan.ts` |
+| Writing, publishing, retries, all customers | `lib/pipeline.ts` |
+| Making a post: topic, words, picture, layout, pages | `lib/engine`, `lib/studio` |
+| Credits | `lib/credits.ts` |
+| Razorpay and automatic recharge | `lib/billing.ts` |
+| Sign-up, sign-in, sessions | `lib/auth.ts` |
+| Reading a customer's website | `lib/onboard.ts` |
+| The customer's own photos | `lib/photos.ts` |
+| The customer's own PDFs | `lib/documents.ts`, `workers/read-pdf.mjs` |
+| Tables | `db/schema.sql` |
+
+**One customer never sees another's data.** Every page and Server Function runs through `withUser`, which sets the workspace;
+every query asks `wid()` for it, and that fails when none is set. `tests/rules.test.mts` checks all queries for it.
+
+**Credits.** They are held before a post is made and given back if it fails. A payment counts only after Razorpay confirms it,
+and only once.
+
+**Automatic recharge.** Indian rules require a notice 24 hours before an automatic debit, and Razorpay takes the money 25 to
+36 hours after it is asked. So Kite asks about 4 days before the credits run out. Two failures in a row switch it off.
+
+**Pictures.** The customer's own photos first, then free photos; a generated picture only when none fits. Most layouts need no picture.
+
+**The customer's photos.** Up to 60, added on the Brand or Create page. Each is described once by AI (a few paise) so Kite can match it to a
+post. On the Create page they can choose photos themselves: 1 for a single image, up to 7 in a document or designed set, up to 10 when posted
+as they are.
+
+**The customer's PDFs.** Up to 10 MB and 100 pages. The file is read in its own thread with a time limit, so a broken one cannot stop the app.
+Kite writes the text from what the PDF says, and LinkedIn gets the file unchanged. A server in front of the app must allow 11 MB uploads.
+
+## Run it on your computer
+
+```bash
+npm install
+cp .env.example .env.local     # fill in; APP_URL=http://localhost:3000, DATABASE_SSL=false
+npm run db:local               # terminal 1, keep it running (data in ./.saasdb)
+npm run db:migrate             # once
+npm run dev                    # terminal 2
+```
+
+Without `SMTP_URL`, a development server prints the emails, codes included, in its terminal.
+
+- `npm test`: all checks, free, nothing leaves the computer
+- `npm run lint`, `npm run build`
+- `npm run try -- out it,dental,ca poster,,bill single,poll,document`: real sample posts, about ₹1 to ₹4 each, nothing is posted
+- `npm run gallery -- out`: every layout, free
+
+## Put it online
+
+1. A PostgreSQL database, then `DATABASE_URL=... npm run db:migrate`.
+2. A host that runs Node all the time, with the settings from `.env.example`. With `INTERNAL_CLOCK=1` no other scheduler is needed;
+   otherwise call `POST /api/cron/tick` every 10 minutes and `/api/cron/tick?due=1` every minute, with
+   `Authorization: Bearer $CRON_SECRET`.
+3. **Email:** any SMTP service, with the sending domain set up.
+4. **Razorpay:** live keys, the webhook, and "recurring payments" switched on by Razorpay for UPI and cards. Test with test keys first.
+5. **LinkedIn:** an app with *Share on LinkedIn* and *Sign In with LinkedIn using OpenID Connect* (personal profiles, instant).
+   Company pages need the *Community Management API*, which LinkedIn reviews.
+6. Privacy policy, terms and refund pages: LinkedIn and Razorpay ask for them.
+7. Check that the news sources in `lib/engine/feeds.ts` allow commercial use of their feeds.
+
+LinkedIn Live is open only to LinkedIn's approved streaming partners, so Kite cannot offer it.
