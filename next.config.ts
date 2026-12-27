@@ -4,11 +4,11 @@ const nextConfig: NextConfig = {
   // Azure App Service runs the standalone server (node server.js), like the main CloudSwift site.
   output: "standalone",
   // Native / Node-only packages stay out of the bundle.
-  serverExternalPackages: ["pg", "sharp", "opentype.js", "@hyzyla/pdfium"],
+  serverExternalPackages: ["pg", "sharp", "opentype.js", "@hyzyla/pdfium", "@electric-sql/pglite", "@electric-sql/pglite-socket"],
   // Brand fonts and logos are read from disk when images are rendered.
   outputFileTracingIncludes: {
     // The PDF reader runs in its own thread, so its files are named here.
-    "/**": ["./assets/**/*", "./workers/**/*", "./node_modules/@hyzyla/pdfium/package.json", "./node_modules/@hyzyla/pdfium/dist/index.esm.js", "./node_modules/@hyzyla/pdfium/dist/pdfium.wasm", "./node_modules/@hyzyla/pdfium/dist/vendor/**/*"],
+    "/**": ["./assets/**/*", "./workers/**/*", "./db/schema.sql", "./node_modules/@electric-sql/pglite/**/*", "./node_modules/@electric-sql/pglite-socket/**/*", "./node_modules/@hyzyla/pdfium/package.json", "./node_modules/@hyzyla/pdfium/dist/index.esm.js", "./node_modules/@hyzyla/pdfium/dist/pdfium.wasm", "./node_modules/@hyzyla/pdfium/dist/vendor/**/*"],
   },
   poweredByHeader: false,
   // PDFs up to 10 MB, with a little room for the form around them.
