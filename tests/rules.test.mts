@@ -57,8 +57,8 @@ test("website reading: only public addresses", () => {
 
 test("every query on customer data says whose data", async () => {
   const TABLES = /\b(?:FROM|INTO|UPDATE|JOIN)\s+(topics|accounts|oauth_states|images|photos|documents|posts|credit_ledger|payments|billing|job_log|run_status)\b/;
-  // Work for the whole app: the clock, clean-up, payment messages looked up by their own number, public pictures, the owner's page.
-  const WHOLE_APP = ["function tickAll", "function cleanUp", "postDueNow", "function applyPayment", "function failPayment", "function checkOpenPayments", "function onWebhook", "function refundLost", "function newOAuthState", "function startCheckout", "function chargeSaved"];
+  // Work for the whole app: the clock, clean-up, payment messages looked up by their own number, signed messages from Meta about one Threads user, public pictures, the owner's page.
+  const WHOLE_APP = ["function tickAll", "function cleanUp", "postDueNow", "function applyPayment", "function failPayment", "function checkOpenPayments", "function onWebhook", "function refundLost", "function newOAuthState", "function startCheckout", "function chargeSaved", "function forgetUser"];
   const files: string[] = [];
   for (const dir of ["lib", "app"]) for (const f of await readdir(new URL(`../${dir}`, import.meta.url), { recursive: true })) if (/\.tsx?$/.test(f)) files.push(path.posix.join(dir, f.replace(/\\/g, "/")));
   const bad: string[] = [];

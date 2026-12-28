@@ -1,7 +1,7 @@
 import type { Kind } from "./pricing";
 
-export type Platform = "linkedin" | "instagram";
-export const PLATFORMS: Platform[] = ["linkedin", "instagram"];
+export type Platform = "linkedin" | "instagram" | "threads" | "x";
+export const PLATFORMS: Platform[] = ["linkedin", "instagram", "threads", "x"];
 
 export type Source = { title: string; url: string };
 

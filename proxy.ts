@@ -5,8 +5,8 @@ import { readSession, SESSION_COOKIE } from "./lib/session";
 // checks the session itself against the database (lib/auth.ts). Open to everyone:
 // - the sign-in pages
 // - /media/*, /layouts/*, /brand/*   pictures
-// - /api/cron/*, /api/razorpay/webhook   check their own secrets
-const PUBLIC = [/^\/(login|signup|forgot)$/, /^\/(media|layouts|brand)\//, /^\/api\/cron\//, /^\/api\/health$/, /^\/api\/razorpay\/webhook$/, /^\/icon\.svg$/];
+// - /api/cron/*, /api/razorpay/webhook, /api/meta/*   check their own secrets
+const PUBLIC = [/^\/(login|signup|forgot)$/, /^\/(media|layouts|brand)\//, /^\/api\/cron\//, /^\/api\/health$/, /^\/api\/razorpay\/webhook$/, /^\/api\/meta\/threads\/(uninstall|delete)$/, /^\/icon\.svg$/];
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;

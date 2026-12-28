@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
     "/**": ["./assets/**/*", "./workers/**/*", "./db/schema.sql", "./node_modules/@electric-sql/pglite/**/*", "./node_modules/@electric-sql/pglite-socket/**/*", "./node_modules/@hyzyla/pdfium/package.json", "./node_modules/@hyzyla/pdfium/dist/index.esm.js", "./node_modules/@hyzyla/pdfium/dist/pdfium.wasm", "./node_modules/@hyzyla/pdfium/dist/vendor/**/*"],
   },
   poweredByHeader: false,
+  // Testing Instagram from a computer needs a public address: a Cloudflare quick tunnel (docs/INSTAGRAM_AND_X_SETUP.md). Development only.
+  allowedDevOrigins: ["*.trycloudflare.com"],
   // PDFs up to 10 MB, with a little room for the form around them.
   experimental: { serverActions: { bodySizeLimit: "11mb" }, proxyClientMaxBodySize: "11mb" },
   async headers() {

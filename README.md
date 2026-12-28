@@ -1,4 +1,4 @@
-# Kite for customers (SaaS)
+# Guava Kite (Kite for customers, SaaS)
 
 Customers sign up, Kite learns their business from their website, and then writes, designs and posts on LinkedIn on the
 plan they choose. They pay with credits.
@@ -11,7 +11,7 @@ This is a separate project. The live `social-autopilot` app and its two sites do
 2. Gives a website address, or describes the business. Kite fills in services, facts, colours and logo.
 3. Ticks topics and adds their own. Kite adds more when the list runs low.
 4. Chooses how often (1 to 3 a day, chosen weekdays, or every 2 to 30 days), which post types, and the time.
-5. Connects LinkedIn as a person or a company page.
+5. Connects LinkedIn as a person or a company page. Instagram, Threads and X show "Coming soon" until they are opened.
 6. Recharges, by hand or automatically by UPI Autopay or card.
 
 ## Where things are
@@ -28,6 +28,7 @@ This is a separate project. The live `social-autopilot` app and its two sites do
 | Reading a customer's website | `lib/onboard.ts` |
 | The customer's own photos | `lib/photos.ts` |
 | The customer's own PDFs | `lib/documents.ts`, `workers/read-pdf.mjs` |
+| LinkedIn, Instagram, Threads, X | `lib/platforms`; length and link rules of X and Threads in `lib/xtext.ts` |
 | Tables | `db/schema.sql` |
 
 **One customer never sees another's data.** Every page and Server Function runs through `withUser`, which sets the workspace;
@@ -79,6 +80,11 @@ Without `SMTP_URL`, a development server prints the emails, codes included, in i
 4. **Razorpay:** live keys, the webhook, and "recurring payments" switched on by Razorpay for UPI and cards. Test with test keys first.
 5. **LinkedIn:** an app with *Share on LinkedIn* and *Sign In with LinkedIn using OpenID Connect* (personal profiles, instant).
    Company pages need the *Community Management API*, which LinkedIn reviews. They show "Coming soon" until you set `LINKEDIN_PAGES=1`.
+   **Instagram, Threads and X** are built and tested against stand-ins, not yet against the real services. To open one, add it to `PLATFORMS` and follow `docs/INSTAGRAM_AND_X_SETUP.md`:
+   - Instagram: a Meta app with *Instagram API with Unified Login*. Customers outside the app's own testers need Meta's App Review and Business Verification. The site must be public: Instagram fetches the pictures from `APP_URL`.
+   - Threads: the same Meta app, with its own ID and secret.
+   - X, free: leave its keys empty. Customers add their username, Kite writes, and they publish with one tap through X's own share page.
+   - X, automatic: a *Web App* with OAuth 2.0. X charges the owner of the app about $0.015 per post and $0.20 per post with a link, so Kite writes X posts without links and does not collect their numbers.
 6. Privacy policy, terms and refund pages: LinkedIn and Razorpay ask for them.
 7. Check that the news sources in `lib/engine/feeds.ts` allow commercial use of their feeds.
 

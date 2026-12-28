@@ -22,7 +22,7 @@ export const Beta = () => <em className="beta">Beta</em>;
 export const Logo = ({ size = 28 }: { size?: number }) => (
   <span className="logo">
     <KiteMark size={size} />
-    Kite
+    Guava Kite
     <Beta />
   </span>
 );

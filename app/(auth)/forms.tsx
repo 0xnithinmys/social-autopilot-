@@ -58,7 +58,7 @@ export function LoginForm({ next }: { next: string }) {
         <Link href="/forgot">Forgot your password?</Link>
       </p>
       <p className="quiet">
-        New to Kite? <Link href="/signup">Create an account</Link>
+        New to Guava Kite? <Link href="/signup">Create an account</Link>
       </p>
     </Form>
   );

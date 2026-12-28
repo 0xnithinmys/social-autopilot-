@@ -14,6 +14,8 @@ await new Promise<void>((ok) => { server.addEventListener("listening", (e) => { 
 Object.assign(process.env, {
   DATABASE_SSL: "false", APP_URL: "https://kite.test", ENCRYPTION_KEY: randomBytes(32).toString("base64"), SESSION_SECRET: "s".repeat(40),
   OPENAI_API_KEY: "test", OPENAI_BASE_URL: "https://ai.test/v1/", OPENAI_MODEL: "gpt-5.4-mini", OPENAI_DESIGN_MODEL: "gpt-6.2-sol", LINKEDIN_API_BASE: "https://li.test/rest", LINKEDIN_CLIENT_ID: "x", LINKEDIN_CLIENT_SECRET: "x",
+  INSTAGRAM_GRAPH_BASE: "https://ig.test", META_APP_ID: "metaid", META_APP_SECRET: "metasecret", INSTAGRAM_CONFIG_ID: "conf",
+  THREADS_GRAPH_BASE: "https://th.test", THREADS_APP_ID: "thid", THREADS_APP_SECRET: "thsecret", X_API_BASE: "https://x.test", X_CLIENT_ID: "xid", X_CLIENT_SECRET: "xsecret",
   RAZORPAY_KEY_ID: "rzp_test", RAZORPAY_KEY_SECRET: "secret", RAZORPAY_WEBHOOK_SECRET: "hook", RAZORPAY_API_BASE: "https://pay.test",
 });
 delete process.env.OPENAI_IMAGE_URL;
@@ -21,8 +23,11 @@ delete process.env.PIXABAY_API_KEY;
 
 export type Call = { host: string; method: string; path: string; auth: string; body: any; size: number };
 export const calls: Call[] = [];
-export const world = { aiDown: false, linkedinDown: false, tokenStatus: "confirmed", recurring: "ok" as "ok" | "refused" | "timeout", payments: new Map<string, any>() };
+export const world = { aiDown: false, linkedinDown: false, xAccess: "ok" as "ok" | "gone", xText: "", threadsText: "", igAccounts: [] as { id: string; username: string }[], tokenStatus: "confirmed", recurring: "ok" as "ok" | "refused" | "timeout", payments: new Map<string, any>() };
 let n = 0;
+export const X_TEXT = "Find the GST invoice for the last machine you bought. If it takes more than two minutes, fix the filing before the next return.";
+export const THREADS_TEXT = "Ask a shop owner for the invoice of their last machine and watch the search begin. One folder, filled the day each invoice arrives, ends that. Where do you keep yours?";
+const IG_TEXT = "Can you find the invoice for your last machine?\n\nMost shops can't, and it only matters on the day someone asks. Put each equipment invoice in one folder the day it arrives. Note the date, the supplier and the GST amount next to it. That is the whole habit.\n\nSave this for your next purchase, link in bio.\n\n#SampleAndCo #GSTIndia #SmallBusiness";
 const json = (x: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(x), { status, headers: { "Content-Type": "application/json", ...headers } });
 
 globalThis.fetch = (async (input: any, init?: any) => {
@@ -30,7 +35,7 @@ globalThis.fetch = (async (input: any, init?: any) => {
   const url = new URL(req.url);
   const raw = Buffer.from(await req.arrayBuffer());
   let body: any = null;
-  try { body = JSON.parse(raw.toString("utf8")); } catch {}
+  try { body = JSON.parse(raw.toString("utf8")); } catch { if (req.headers.get("content-type")?.includes("urlencoded")) body = Object.fromEntries(new URLSearchParams(raw.toString("utf8"))); }
   const c: Call = { host: url.host, method: req.method, path: decodeURIComponent(url.pathname) + url.search, auth: req.headers.get("authorization") ?? "", body, size: raw.length };
   calls.push(c);
   if (url.host === "ai.test") {
@@ -44,7 +49,7 @@ globalThis.fetch = (async (input: any, init?: any) => {
       : step === "choose_design" ? { best: props.best.enum[0], why: "Clear" }
       : step === "check_image" ? { ok: true, fault: "" }
       : step === "make_topics" ? { topics: Array.from({ length: 15 }, (_, i) => ({ title: `Made topic ${++n} ${i}`, service: props.topics.items.properties.service.enum[0] })) }
-      : answers[props.poll ? "poll" : props.slides ? "document" : props.card ? "document" : "text"];
+      : { ...answers.document, ...answers[props.poll ? "poll" : props.slides ? "document" : props.card ? "document" : "text"], instagram: IG_TEXT, threads: world.threadsText || THREADS_TEXT, x: world.xText || X_TEXT };
     const text = JSON.stringify(Object.fromEntries(Object.keys(props).filter((k) => k in d).map((k) => [k, d[k]])));
     return json({ id: "r", object: "response", status: "completed", output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text, annotations: [] }] }], usage: { input_tokens: 1000, output_tokens: 500 } });
   }
@@ -58,6 +63,28 @@ globalThis.fetch = (async (input: any, init?: any) => {
     if (url.pathname.includes("/documents/")) return json({ status: "AVAILABLE" });
     if (url.pathname.endsWith("/posts") && req.method === "POST") return new Response(null, { status: 201, headers: { "x-restli-id": `urn:li:share:${++n}` } });
     if (req.method === "DELETE") return new Response(null, { status: 204 });
+  }
+  if (url.host === "ig.test") {
+    if (url.pathname.endsWith("/oauth/access_token")) return json({ access_token: "ig-business", token_type: "bearer" });
+    if (url.pathname.endsWith("/me/assigned_instagram_accounts")) return json({ data: world.igAccounts });
+    if (url.pathname.endsWith("/me")) return json({ client_business_id: "900", id: "1" });
+    if (req.method === "GET") return json(url.search.includes("permalink") ? { permalink: "https://www.instagram.com/p/x/" } : { status_code: "FINISHED" });
+    return json({ id: `ig${++n}` });
+  }
+  if (url.host === "th.test") {
+    if (url.pathname === "/oauth/access_token") return new Response('{"access_token":"th-short","user_id":17841405793187218}', { status: 200 });
+    if (url.pathname === "/access_token" || url.pathname === "/refresh_access_token") return json({ access_token: `th-long${++n}`, expires_in: 5183944 });
+    if (url.pathname === "/v1.0/me") return json({ id: "17841405793187218", username: "sampleco" });
+    if (url.pathname.endsWith("/insights")) return json({ data: Object.entries({ views: 200, likes: 9, replies: 4, reposts: 2, quotes: 1, shares: 3 }).map(([name, value]) => ({ name, values: [{ value }] })) });
+    if (req.method === "DELETE") return json({ success: true });
+    if (req.method === "GET") return json(url.search.includes("permalink") ? { permalink: "https://www.threads.com/@sampleco/post/abc" } : { status: "FINISHED" });
+    return json({ id: `th${++n}` });
+  }
+  if (url.host === "x.test") {
+    if (url.pathname === "/2/oauth2/token") return world.xAccess === "gone" ? json({ error: "invalid_request" }, 400) : json({ access_token: `fresh${++n}`, refresh_token: `next${n}`, expires_in: 7200 });
+    if (url.pathname === "/2/users/me") return json({ data: { id: "77", username: "sampleco" } });
+    if (req.method === "DELETE") return json({ data: { deleted: true } });
+    return json({ data: { id: String(++n) } }, url.pathname === "/2/tweets" ? 201 : 200);
   }
   if (url.host === "pay.test") {
     if (url.pathname === "/customers") return json({ id: `cust_${++n}` });

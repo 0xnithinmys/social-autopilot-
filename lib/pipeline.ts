@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { getAccount } from "./accounts";
+import sharp from "sharp";
+import { byHand, getAccount } from "./accounts";
 import { explainAiError } from "./ai/openai";
 import { checkOpenPayments, keepToppedUp } from "./billing";
 import { type Brand, getSettings } from "./brand";
@@ -18,12 +19,15 @@ import { describePhotos, listPhotos, photoData } from "./photos";
 import { addDays, isPostingDay, nextKind, type Plan, weekdayOf } from "./plan";
 import * as instagram from "./platforms/instagram";
 import * as linkedin from "./platforms/linkedin";
+import * as threads from "./platforms/threads";
+import * as x from "./platforms/x";
 import { creditsFor, type Kind, KINDS, maxPhotos } from "./pricing";
 import { chooseSlot, engagementScore, hash, localParts, writeAt, zonedToUtc } from "./schedule";
 import { Run } from "./status";
 import { CATALOG, type LayoutId, photoNames } from "./studio/catalog";
 import { inWorkspace, wid } from "./tenant";
 import type { AgentTrace, Platform, PostRow, Topic } from "./types";
+import { pollAsText } from "./xtext";
 
 const MAX_ATTEMPTS = 6;
 /** Waits before each retry, so a platform outage of a few hours does not cost the post. */
@@ -217,14 +221,18 @@ async function write(job: Job): Promise<Written> {
       cost: post.cost,
     };
     await run.step("schedule");
+    const xByHand = platforms.includes("x") && byHand(await getAccount("x"));
     const ids: string[] = [];
     for (const t of targets) {
+      const hand = t.platform === "x" && xByHand;
+      // Only Instagram shows a picture with a poll or a text post: it takes no post without one.
+      const bare = (kind === "poll" || kind === "text") && t.platform !== "instagram";
       const row = await q1<{ id: string }>(
         `INSERT INTO posts (workspace_id, day, slot, extra, platform, kind, status, service, format, topic, body, poll, image_id, slide_ids, image_alt, scheduled_at, slot_hour, agent_trace, pdf_id)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) ON CONFLICT (workspace_id, day, platform, slot, extra) DO NOTHING RETURNING id`,
         [
-          wid(), day, job.slot, job.extra, t.platform, kind, job.status, pick.service, pick.format.name, JSON.stringify({ ...topic, slotReason: t.reason }),
-          t.platform === "linkedin" ? content.linkedin : content.instagram, content.poll ? JSON.stringify(content.poll) : null, imageId, slideIds, (pdf ? `First page of ${post.doc?.title ?? pdf.name}` : plain.length ? photos.find((p) => p.id === must[0])?.about || `A photo from ${brand.companyName}` : design?.picture === "own" ? `${content.card.headline}. Photo: ${design.about || brand.companyName}` : content.imageAlt) || null, t.at, t.hour, JSON.stringify(trace), pdf?.id ?? null,
+          wid(), day, job.slot, job.extra, t.platform, kind, hand ? "draft" : job.status, pick.service, pick.format.name, JSON.stringify({ ...topic, slotReason: t.reason }),
+          hand && content.poll ? pollAsText(content.x, content.poll.options) : content[t.platform], content.poll && t.platform !== "instagram" && !hand ? JSON.stringify(content.poll) : null, bare ? null : imageId, bare ? [] : slideIds, bare ? null : (pdf ? `First page of ${post.doc?.title ?? pdf.name}` : plain.length ? photos.find((p) => p.id === must[0])?.about || `A photo from ${brand.companyName}` : design?.picture === "own" ? `${content.card.headline}. Photo: ${design.about || brand.companyName}` : content.imageAlt) || null, t.at, t.hour, JSON.stringify(bare ? { ...trace, studio: undefined } : trace), pdf?.id ?? null,
         ],
       );
       if (row) ids.push(row.id);
@@ -271,7 +279,8 @@ export async function writeNext(workspaceId: string): Promise<Written> {
     const r = await withLock(runLock(), async (): Promise<Written> => {
       const { brand, plan } = await getSettings();
       const on = await connectedPlatforms();
-      const want = on.length ? on : activePlatforms();
+      // Before anything is connected a post is written, and charged, for one platform only.
+      const want = on.length ? on : activePlatforms().slice(0, 1);
       const today = localParts(new Date(), brand.timeZone).day;
       for (let i = 0; i <= 31; i++) {
         const day = addDays(today, i);
@@ -299,7 +308,7 @@ export async function writeDraft(workspaceId: string, o: { kind?: Kind; about?: 
       const now = new Date();
       const { day, hour } = localParts(now, brand.timeZone);
       const n = await q1<{ n: number }>("SELECT COALESCE(max(extra), 0)::int + 1 AS n FROM posts WHERE workspace_id = $1 AND day = $2", [wid(), day]);
-      const targets = (on.length ? on : activePlatforms()).map((platform) => ({ platform, at: now, hour, reason: "Made by you" }));
+      const targets = (on.length ? on : activePlatforms().slice(0, 1)).map((platform) => ({ platform, at: now, hour, reason: "Made by you" }));
       return write({ brand, plan, day, slot: 0, extra: n?.n ?? 1, targets, status: "draft", trigger: "manual", ...o });
     });
     return r ?? { error: "Kite is already writing. Try again in a minute." };
@@ -367,17 +376,29 @@ async function publishDue(only?: string): Promise<{ published: number; failed: n
   return { published, failed };
 }
 
+/** Instagram refuses pictures taller than 4:5 or wider than 1.91:1. Those get a white border instead of being cut. */
+async function instagramShape(id: string, data: Buffer): Promise<string> {
+  const { width = 1, height = 1 } = await sharp(data).metadata();
+  const ratio = width / height;
+  if (ratio >= 0.8 && ratio <= 1.91) return id;
+  const [w, h] = ratio < 0.8 ? [Math.ceil(height * 0.8), height] : [width, Math.ceil(width / 1.9)];
+  return saveImage(await sharp(data).resize(w, h, { fit: "contain", background: "#ffffff" }).jpeg({ quality: 90 }).toBuffer());
+}
+
 async function publishOne(p: PostRow): Promise<{ id: string; url: string }> {
   const account = await getAccount(p.platform);
   if (!account) throw new Error(`${PLATFORM_LABEL[p.platform]} is not connected.`);
-  if (p.platform === "instagram") {
-    if (!p.image_id) throw new Error("Instagram posts need an image.");
-    return instagram.publish(account, p.body, `${appUrl()}/media/${p.image_id}.jpg`, p.image_alt ?? "");
-  }
-  const ids = p.kind === "poll" || p.kind === "text" ? [] : p.slide_ids.length ? p.slide_ids : p.image_id ? [p.image_id] : [];
+  const ids = (p.kind === "poll" || p.kind === "text") && p.platform !== "instagram" ? [] : p.slide_ids.length ? p.slide_ids : p.image_id ? [p.image_id] : [];
   const rows = await q<{ id: string; data: Buffer }>("SELECT id, data FROM images WHERE workspace_id = $1 AND id = ANY ($2)", [wid(), ids]);
   const images = ids.map((id) => rows.find((r) => r.id === id)?.data).filter((x): x is Buffer => !!x);
   if (images.length !== ids.length) throw new Error("An image of this post is missing. Write the post again.");
+  if (p.platform === "instagram") {
+    const urls: string[] = [];
+    for (const [i, data] of images.slice(0, instagram.MAX_IMAGES).entries()) urls.push(`${appUrl()}/media/${await instagramShape(ids[i], data)}.jpg`);
+    return instagram.publish(account, p.body, urls, p.image_alt ?? "");
+  }
+  if (p.platform === "threads") return threads.publish(account, { text: p.body, imageUrls: ids.map((id) => `${appUrl()}/media/${id}.jpg`), alt: p.image_alt ?? "", poll: p.poll });
+  if (p.platform === "x") return x.publish(account, { text: p.body, images, alt: p.image_alt ?? "", poll: p.poll });
   const pdf = p.pdf_id ? (await q1<{ data: Buffer }>("SELECT data FROM images WHERE id = $1 AND workspace_id = $2", [p.pdf_id, wid()]))?.data : undefined;
   if (p.agent_trace?.design?.layout === "pdf" && !pdf) throw new Error("The PDF of this post is missing. Upload it again in a new post.");
   return linkedin.publish(account, { text: p.body, kind: p.kind, images, pdf, alt: p.image_alt ?? "", title: p.agent_trace?.studio?.card.headline ?? p.topic.title, poll: p.poll });
@@ -390,7 +411,7 @@ async function refreshTokens(): Promise<void> {
     try {
       const a = await getAccount(platform);
       if (!a) continue;
-      const r = platform === "linkedin" ? await linkedin.refreshIfNeeded(a) : await instagram.refreshIfNeeded(a);
+      const r = await { linkedin, instagram, threads, x }[platform].refreshIfNeeded(a);
       if (r !== "needs-reconnect") continue;
       const days = a.expiresAt ? Math.max(0, Math.round((a.expiresAt.getTime() - Date.now()) / 86_400_000)) : 0;
       const told = await q1("SELECT 1 FROM job_log WHERE workspace_id = $1 AND message LIKE $2 AND at > now() - interval '1 day'", [wid(), `Reconnect ${PLATFORM_LABEL[platform]}%`]);
@@ -403,7 +424,8 @@ async function refreshTokens(): Promise<void> {
 
 async function collectMetrics(): Promise<void> {
   const rows = await q<PostRow>(
-    `SELECT * FROM posts WHERE workspace_id = $1 AND status = 'published' AND external_id IS NOT NULL
+    // X charges for every look at a post, so its numbers are not collected.
+    `SELECT * FROM posts WHERE workspace_id = $1 AND status = 'published' AND external_id IS NOT NULL AND platform <> 'x'
        AND published_at > now() - interval '14 days' AND published_at < now() - interval '6 hours'
        AND (metrics_at IS NULL OR metrics_at < now() - interval '12 hours') ORDER BY metrics_at NULLS FIRST LIMIT 6`,
     [wid()],
@@ -411,7 +433,7 @@ async function collectMetrics(): Promise<void> {
   for (const p of rows) {
     const a = await getAccount(p.platform);
     if (!a || !p.external_id) continue;
-    const m = await (p.platform === "linkedin" ? linkedin.postMetrics(a, p.external_id) : instagram.postMetrics(a, p.external_id)).catch(() => null);
+    const m = await (p.platform === "linkedin" ? linkedin : p.platform === "threads" ? threads : instagram).postMetrics(a, p.external_id).catch(() => null);
     await q("UPDATE posts SET metrics = COALESCE($3, metrics), metrics_at = now() WHERE id = $1 AND workspace_id = $2", [p.id, wid(), m ? JSON.stringify(m) : null]);
   }
 }
@@ -434,26 +456,33 @@ export async function editPost(id: string, body: string): Promise<boolean> {
   return !!(await q1("UPDATE posts SET body = $3 WHERE id = $1 AND workspace_id = $2 AND status IN ('draft', 'scheduled', 'failed') RETURNING id", [id, wid(), body]));
 }
 
-/** Deletes a post. A published LinkedIn post is deleted on LinkedIn first. */
+/** Deletes a post. A published post is deleted on LinkedIn, Threads or X first. */
 export async function deletePost(id: string): Promise<{ ok: true } | { error: string }> {
   const post = await q1<{ platform: Platform; status: string; external_id: string | null }>("SELECT platform, status, external_id FROM posts WHERE id = $1 AND workspace_id = $2", [id, wid()]);
   if (!post) return { error: "That post no longer exists." };
   if (post.status === "publishing") return { error: "This post is being published right now. Try again in a minute." };
   if (post.status === "published" && post.external_id) {
-    if (post.platform !== "linkedin") return { error: "Instagram does not let apps delete posts. Delete it in the Instagram app." };
-    const account = await getAccount("linkedin");
-    if (!account) return { error: "LinkedIn is not connected, so the post cannot be deleted there. Delete it on LinkedIn." };
+    if (post.platform === "instagram") return { error: "Instagram does not let apps delete posts. Delete it in the Instagram app." };
+    const name = PLATFORM_LABEL[post.platform];
+    const account = await getAccount(post.platform);
+    if (!account) return { error: `${name} is not connected, so the post cannot be deleted there. Delete it on ${name}.` };
     try {
-      await linkedin.deletePublished(account, post.external_id);
+      await (post.platform === "x" ? x : post.platform === "threads" ? threads : linkedin).deletePublished(account, post.external_id);
     } catch (e) {
-      return { error: `LinkedIn would not delete it: ${errMsg(e).slice(0, 200)}` };
+      return { error: `${name} would not delete it: ${errMsg(e).slice(0, 200)}` };
     }
   }
   // A planned slot stays taken, or the next run would write (and charge for) a new post in its place.
   if (post.status === "scheduled" || post.status === "failed") await q("UPDATE posts SET status = 'skipped', last_error = NULL WHERE id = $1 AND workspace_id = $2 AND extra = 0", [id, wid()]);
   await q("DELETE FROM posts WHERE id = $1 AND workspace_id = $2 AND (extra > 0 OR status <> 'skipped' OR scheduled_at < now())", [id, wid()]);
-  await log("info", `${PLATFORM_LABEL[post.platform]} post deleted${post.status === "published" ? " (also on LinkedIn)" : ""}`);
+  await log("info", `${PLATFORM_LABEL[post.platform]} post deleted${post.status === "published" && post.external_id ? ` (also on ${PLATFORM_LABEL[post.platform]})` : ""}`);
   return { ok: true };
+}
+
+/** The customer published it on X themselves. */
+export async function markPosted(id: string): Promise<boolean> {
+  if (!byHand(await getAccount("x"))) return false;
+  return !!(await q1("UPDATE posts SET status = 'published', published_at = now(), last_error = NULL WHERE id = $1 AND workspace_id = $2 AND platform = 'x' AND status IN ('draft', 'scheduled', 'failed') RETURNING id", [id, wid()]));
 }
 
 export async function skipPost(id: string): Promise<void> {
@@ -470,8 +499,10 @@ export async function rewrite(workspaceId: string, id: string): Promise<Written>
       const group = await q<PostRow>("SELECT * FROM posts WHERE workspace_id = $1 AND day = $2 AND slot = $3 AND extra = $4 AND status IN ('draft', 'scheduled', 'failed', 'skipped')", [wid(), p.day, p.slot, p.extra]);
       const n = await q1<{ n: number }>("SELECT COALESCE(max(extra), 0)::int + 1 AS n FROM posts WHERE workspace_id = $1 AND day = $2", [wid(), p.day]);
       const late = new Date(Date.now() + 30 * 60_000);
-      const targets = group.map((g) => ({ platform: g.platform, at: new Date(g.scheduled_at) > late || p.status === "draft" ? new Date(g.scheduled_at) : late, hour: g.slot_hour, reason: g.topic.slotReason ?? "" }));
-      const w = await write({ brand, plan, day: p.day, slot: p.slot, extra: n?.n ?? 1, targets, status: p.status === "draft" ? "draft" : "scheduled", trigger: "manual", kind: p.kind, photoIds: p.agent_trace?.design?.photos, plain: p.agent_trace?.design?.plain, pdfId: p.pdf_id ?? undefined });
+      // An X post that is published by hand is always a draft, also when the others have a time.
+      const draft = group.every((g) => g.status === "draft");
+      const targets = group.map((g) => ({ platform: g.platform, at: new Date(g.scheduled_at) > late || draft ? new Date(g.scheduled_at) : late, hour: g.slot_hour, reason: g.topic.slotReason ?? "" }));
+      const w = await write({ brand, plan, day: p.day, slot: p.slot, extra: n?.n ?? 1, targets, status: draft ? "draft" : "scheduled", trigger: "manual", kind: p.kind, photoIds: p.agent_trace?.design?.photos, plain: p.agent_trace?.design?.plain, pdfId: p.pdf_id ?? undefined });
       if ("error" in w) return w;
       await q("DELETE FROM posts WHERE workspace_id = $1 AND id = ANY ($2)", [wid(), group.map((g) => g.id)]);
       await q("UPDATE posts SET extra = $3 WHERE workspace_id = $1 AND id = ANY ($2)", [wid(), w.ids, p.extra]);

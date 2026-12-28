@@ -106,7 +106,7 @@ export async function finish() {
     if (u.step < 5) redirect("/onboarding");
     const first = await q1("UPDATE workspaces SET onboarded_at = now() WHERE id = $1 AND onboarded_at IS NULL RETURNING id", [wid()]);
     if (!first) return;
-    await log("info", "Welcome to Kite");
+    await log("info", "Welcome to Guava Kite");
     const on = await q1("SELECT 1 FROM accounts WHERE workspace_id = $1", [wid()]);
     after(() => (on ? writeNext(u.workspaceId) : writeDraft(u.workspaceId, {})).catch((e) => console.error("[first post]", errMsg(e))));
   }, "verified");

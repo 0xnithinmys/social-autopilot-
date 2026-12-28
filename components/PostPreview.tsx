@@ -1,4 +1,5 @@
 import { ViewTransition } from "react";
+import { PLATFORM_LABEL } from "@/lib/format";
 import type { PostRow } from "@/lib/types";
 import { IconBookmark, IconComment, IconGlobe, IconHeart, IconRepost, IconSend, IconThumb } from "./icons";
 
@@ -10,7 +11,7 @@ function Body({ text }: { text: string }) {
 
 const initial = (name: string) => (name.replace(/^@/, "").trim()[0] ?? "K").toUpperCase();
 
-/** How the post will look in the LinkedIn or Instagram feed. */
+/** How the post will look in the LinkedIn, Instagram, Threads or X feed. */
 export default function PostPreview({ post, accountName, personal = false }: { post: PostRow; accountName: string; personal?: boolean }) {
   const pages = post.slide_ids.length ? post.slide_ids : post.image_id ? [post.image_id] : [];
   // Of a long PDF only the first pages are shown here.
@@ -72,6 +73,38 @@ export default function PostPreview({ post, accountName, personal = false }: { p
   }
 
   const handle = accountName.replace(/^@/, "");
+  if (post.platform === "x" || post.platform === "threads") {
+    return (
+      <article className="sp x" aria-label={`${PLATFORM_LABEL[post.platform]} post preview`}>
+        <div className="sp-head">
+          <div className="sp-av">{initial(handle)}</div>
+          <div>
+            <div className="sp-name">{handle}</div>
+            <div className="sp-sub">{accountName.startsWith("@") ? `${accountName} · now` : "now"}</div>
+          </div>
+        </div>
+        <div className="sp-text">
+          <Body text={post.body} />
+        </div>
+        {post.poll ? (
+          <div className="sp-poll">
+            {post.poll.options.map((o) => (
+              <span key={o}>{o}</span>
+            ))}
+            {post.platform === "x" && <small>The poll runs for 1 week</small>}
+          </div>
+        ) : (
+          face
+        )}
+        <div className="sp-actions" aria-hidden="true">
+          <span><IconComment size={16} /> Reply</span>
+          <span><IconRepost size={16} /> Repost</span>
+          <span><IconHeart size={16} /> Like</span>
+          <span><IconBookmark size={16} /> Save</span>
+        </div>
+      </article>
+    );
+  }
   return (
     <article className="sp ig" aria-label="Instagram post preview">
       <div className="sp-head">

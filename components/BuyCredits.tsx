@@ -60,7 +60,7 @@ export default function BuyCredits({ open, gstPercent, contact: known, hasAuto, 
       await loadRazorpay();
       const c = r.checkout;
       const w = new window.Razorpay!({
-        key: c.key, order_id: c.orderId, amount: c.amount, currency: "INR", name: "Kite", description: c.description, theme: { color: "#111b2e" },
+        key: c.key, order_id: c.orderId, amount: c.amount, currency: "INR", name: "Guava Kite", description: c.description, theme: { color: "#111b2e" },
         prefill: { name: c.name, email: c.email, contact: c.contact },
         ...(c.recurring ? { customer_id: c.customerId, recurring: "1" } : {}),
         modal: {
@@ -161,7 +161,7 @@ export default function BuyCredits({ open, gstPercent, contact: known, hasAuto, 
                 ))}
               </div>
               <p>
-                You allow Kite to charge {rupees(total)} for {PACKS[pack].credits} credits each time they are about to run out, at most twice in 30 days. Your bank tells you 24 hours before. Stop it any time here or in your {how === "upi" ? "UPI" : "bank"} app.
+                You allow Guava Kite to charge {rupees(total)} for {PACKS[pack].credits} credits each time they are about to run out, at most twice in 30 days. Your bank tells you 24 hours before. Stop it any time here or in your {how === "upi" ? "UPI" : "bank"} app.
               </p>
             </div>
           )}

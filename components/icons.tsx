@@ -1,4 +1,5 @@
 /** Small stroke icons (24px grid). Decorative unless a label is passed. */
+import type { Platform } from "@/lib/types";
 type P = { size?: number; label?: string; className?: string };
 
 function Svg({ size = 18, label, className, children, fill }: P & { children: React.ReactNode; fill?: boolean }) {
@@ -135,8 +136,21 @@ export const IconInstagram = ({ size = 18, label = "Instagram", className }: P) 
   </svg>
 );
 
-export const PlatformIcon = ({ platform, size = 16 }: { platform: "linkedin" | "instagram"; size?: number }) =>
-  platform === "linkedin" ? <IconLinkedIn size={size} /> : <IconInstagram size={size} />;
+
+export const IconX = ({ size = 18, label = "X", className }: P) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" role="img" aria-label={label} className={className}>
+    <path d="M17.7 3h3.1l-6.8 7.8L22 21h-6.3l-4.9-6.4L5.2 21H2.1l7.3-8.3L1.7 3h6.4l4.4 5.9L17.7 3Zm-1.1 16.2h1.7L7.2 4.7H5.4l11.2 14.5Z" />
+  </svg>
+);
+
+export const IconThreads = ({ size = 18, label = "Threads", className }: P) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" role="img" aria-label={label} className={className}>
+    <path d="M19 8.5C18 5 15.600 3 12 3 7 3 4.500 6.500 4.500 12S7 21 12 21c4 0 7-2.200 7-5.200 0-3.300-3-4.600-6.500-4.600-2.500 0-4 1-4 2.700 0 1.500 1.300 2.500 3.200 2.500 2.500 0 3.800-1.600 3.800-4.400 0-2.700-1.300-4.200-3.600-4.200-1.400 0-2.400.5-3.100 1.500" />
+  </svg>
+);
+
+export const PlatformIcon = ({ platform, size = 16 }: { platform: Platform; size?: number }) =>
+  platform === "linkedin" ? <IconLinkedIn size={size} /> : platform === "x" ? <IconX size={size} /> : platform === "threads" ? <IconThreads size={size} /> : <IconInstagram size={size} />;
 export const IconPlus = (p: P) => (
   <Svg {...p}>
     <path d="M12 5v14M5 12h14" />

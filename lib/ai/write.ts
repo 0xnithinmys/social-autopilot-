@@ -2,6 +2,7 @@ import "server-only";
 import { type Brand, feedbackRules } from "../brand";
 import type { Kind } from "../pricing";
 import type { Platform } from "../types";
+import { hasLink, THREADS_MAX, threadsLength, X_MAX, xLength } from "../xtext";
 import { humanProblems, instagramProblems, plainTypography } from "./humanize";
 import { lintPost, SLOP_PHRASES, tidy } from "./slop";
 
@@ -20,7 +21,13 @@ export const LIMITS = {
   linkedin: { minChars: 500, maxChars: 1500, maxHashtags: 5, maxEmoji: 2 },
   // Instagram counts at most 5 hashtags per post since December 2025.
   instagram: { minChars: 250, maxChars: 1600, maxHashtags: 5, maxEmoji: 3 },
+  // Threads makes the first hashtag the topic of the post and ignores the others.
+  threads: { minChars: 120, maxChars: THREADS_MAX, maxHashtags: 1, maxEmoji: 1 },
+  x: { minChars: 60, maxChars: X_MAX, maxHashtags: 1, maxEmoji: 1 },
 };
+/** The words for each platform. Empty for one that is not in use. */
+export type Texts = Record<Platform, string>;
+const TEXT_NAME: Record<Platform, string> = { linkedin: "LinkedIn post", instagram: "Instagram caption", threads: "Threads post", x: "X post" };
 
 export const brandTag = (brand: Brand) => `#${brand.hashtags[0] || brand.companyName.replace(/[^\p{L}\p{N}]/gu, "") || "Business"}`;
 /** Where a post may send the reader. A small business may have only a phone number, or nothing public at all. */
@@ -35,8 +42,8 @@ Audience: ${brand.audience}
 Markets: ${brand.regions}
 ${
   linkedinPersonal
-    ? `The LinkedIn post goes out from the personal profile of someone who works at ${brand.companyName}: write it in the first person ("I", "we at ${brand.companyName}", "our team"). Never claim personal experiences, client stories or results that are not in the facts. The Instagram caption is for the company account and uses "we".`
-    : `Both posts speak for the company and refer to it as "we".`
+    ? `The LinkedIn post goes out from the personal profile of someone who works at ${brand.companyName}: write it in the first person ("I", "we at ${brand.companyName}", "our team"). Never claim personal experiences, client stories or results that are not in the facts. The Instagram caption, the Threads post and the X post are for the company account and use "we".`
+    : `All posts speak for the company and refer to it as "we".`
 }
 
 How to write:
@@ -51,6 +58,8 @@ How to write:
 
 LinkedIn post: ${LIMITS.linkedin.minChars}-1300 characters, at most ${LIMITS.linkedin.maxEmoji} emoji, 3-${LIMITS.linkedin.maxHashtags} hashtags at the very end, always including ${brandTag(brand)}.
 ${insta ? `Instagram caption: ${LIMITS.instagram.minChars}-1000 characters. The image carries the main point, so the caption adds context and the call to action. Instagram shows only the first ~125 characters before "... more": the first line is the whole hook and must land on its own, with no hashtag or link in it. Captions are not clickable, so no URLs: point people to "link in bio" or the email. Exactly one call to action. At most ${LIMITS.instagram.maxEmoji} emoji, 3-${LIMITS.instagram.maxHashtags} specific topic hashtags at the end (never generic tags like #viral or #explore), including ${brandTag(brand)}.
+` : ""}${platforms.includes("threads") ? `Threads post: ${LIMITS.threads.minChars}-420 characters in total, counting spaces and the hashtag. These rules replace the ones above: conversational, as if telling one useful thing to a colleague, in 2-5 short sentences, ending with a thought or a real question people want to answer. No link, web address, email, phone number or sales talk. At most one hashtag, which names the topic, and at most ${LIMITS.threads.maxEmoji} emoji.
+` : ""}${platforms.includes("x") ? `X post: ${LIMITS.x.minChars}-260 characters in total, counting spaces and the hashtag. These rules replace the ones above: one sharp, complete thought in 1-3 sentences that is useful by itself. No link, web address, email, phone number or call to action. At most one hashtag, only if people really search for it, and at most ${LIMITS.x.maxEmoji} emoji.
 ` : ""}Sound like a person: vary sentence length (some very short, some long), use contractions, prefer concrete nouns and numbers from the research over abstractions, and avoid the shapes models default to ("It's not just X, it's Y", "Not only... but also", "Here's what we learned", "In summary").${feedbackRules(brand)}`;
 }
 
@@ -78,32 +87,34 @@ export function unsupportedNumbers(text: string, allowed: string): string[] {
   return [...bad];
 }
 
-/** Everything wrong with a pair of drafts. An empty list means it can go out. */
-export function reviewDrafts(d: { linkedin: string; instagram: string }, opts: { brand: Brand; allowedNumbersFrom: string; recentOpenings: string[]; platforms: Platform[]; kind: Kind }): string[] {
+/** Everything wrong with the drafts. An empty list means it can go out. */
+export function reviewDrafts(d: Texts, opts: { brand: Brand; allowedNumbersFrom: string; recentOpenings: string[]; platforms: Platform[]; kind: Kind }): string[] {
   const { brand } = opts;
   const problems: string[] = [];
   const tag = brandTag(brand).toLowerCase();
   const site = brand.website.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "").toLowerCase();
-  for (const [name, text, lim] of [
-    ["LinkedIn post", d.linkedin, LIMITS.linkedin],
-    ["Instagram caption", d.instagram, LIMITS.instagram],
-  ] as const) {
-    if (!opts.platforms.includes(name === "LinkedIn post" ? "linkedin" : "instagram")) continue;
+  for (const platform of opts.platforms) {
+    const [name, text, lim, isX] = [TEXT_NAME[platform], d[platform], LIMITS[platform], platform === "x"];
+    // Posts on X and Threads are too short for a brand tag and a call to action.
+    const brief = isX || platform === "threads";
     // A poll carries its own question, so the words around it are short.
-    const least = opts.kind === "poll" ? 180 : lim.minChars;
-    problems.push(...lintPost(text, { ...lim, banned: brand.bannedPhrases }).problems.map((p) => `${name} ${p}`));
+    const least = opts.kind === "poll" ? (brief ? 20 : 180) : lim.minChars;
+    problems.push(...lintPost(text, { ...lim, maxChars: brief ? Infinity : lim.maxChars, banned: brand.bannedPhrases }).problems.filter((p) => !brief || !/^first line/.test(p)).map((p) => `${name} ${p}`));
     problems.push(...humanProblems(text).map((p) => `${name} ${p}`));
-    if (name === "Instagram caption") problems.push(...instagramProblems(text).map((p) => `${name} ${p}`));
+    if (platform === "instagram") problems.push(...instagramProblems(text).map((p) => `${name} ${p}`));
+    if (isX && xLength(text) > X_MAX) problems.push(`${name} counts as ${xLength(text)} characters; the limit is ${X_MAX}. Make it shorter.`);
+    if (platform === "threads" && threadsLength(text) > THREADS_MAX) problems.push(`${name} counts as ${threadsLength(text)} characters; the limit is ${THREADS_MAX}. Make it shorter.`);
+    if (brief && hasLink(text)) problems.push(`${name} has a web address. Leave it out.`);
     if (text.length < least) problems.push(`${name} is ${text.length} characters; write at least ${least}.`);
     if (/[—–]/.test(text)) problems.push(`${name} uses a dash (— or –). Use commas, colons or full stops.`);
     if (/\*\*|^#{1,6}\s/m.test(text)) problems.push(`${name} uses markdown. Write plain text.`);
     const lower = text.toLowerCase();
-    if (!lower.includes(tag)) problems.push(`${name} is missing ${brandTag(brand)}.`);
+    if (!brief && !lower.includes(tag)) problems.push(`${name} is missing ${brandTag(brand)}.`);
     const phone = brand.phone.replace(/\D/g, "").slice(-10);
     const points = contactPoints(brand);
     const found = (site && lower.includes(site)) || (brand.supportEmail && lower.includes(brand.supportEmail.toLowerCase())) || (phone.length > 6 && text.replace(/\D/g, "").includes(phone)) || lower.includes("link in bio");
     // A poll already asks the reader for something.
-    if (points.length && !found && opts.kind !== "poll") problems.push(`${name} has no call to action pointing to ${points.slice(0, 2).join(" or ")}.`);
+    if (!brief && points.length && !found && opts.kind !== "poll") problems.push(`${name} has no call to action pointing to ${points.slice(0, 2).join(" or ")}.`);
     const bad = unsupportedNumbers(text, opts.allowedNumbersFrom);
     if (bad.length)
       problems.push(`${name} uses ${bad.map((b) => `"${b}"`).join(", ")}, which ${bad.length === 1 ? "is" : "are"} not in the research or brand facts. Remove ${bad.length === 1 ? "it" : "them"} or use a sourced number.`);
@@ -119,7 +130,7 @@ function trimHashtags(text: string, max: number): string {
 }
 
 /** Mechanical last pass: dashes, hashtag count, brand tag, length caps. Never changes meaning. */
-export function finaliseText(d: { linkedin: string; instagram: string }, brand: Brand) {
+export function finaliseText(d: Texts, brand: Brand): Texts {
   const tag = brandTag(brand);
   const withTag = (text: string, max: number) => {
     const t = tidy(plainTypography(text));
@@ -128,5 +139,7 @@ export function finaliseText(d: { linkedin: string; instagram: string }, brand: 
   return {
     linkedin: withTag(d.linkedin, LIMITS.linkedin.maxHashtags).slice(0, 2900),
     instagram: d.instagram ? withTag(d.instagram, LIMITS.instagram.maxHashtags).slice(0, 2150) : "",
+    threads: d.threads ? trimHashtags(tidy(plainTypography(d.threads)), LIMITS.threads.maxHashtags).trim() : "",
+    x: d.x ? trimHashtags(tidy(plainTypography(d.x)), LIMITS.x.maxHashtags).trim() : "",
   };
 }

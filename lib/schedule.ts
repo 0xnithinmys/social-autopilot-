@@ -54,18 +54,22 @@ export function writeAt(day: string, slot: number, plan: Plan, timeZone: string)
 
 /**
  * Candidate local hours and starting defaults for business audiences in India.
- * LinkedIn: business hours, strongest early morning. Instagram: lunch and evening.
+ * LinkedIn: business hours, strongest early morning. Instagram: lunch and evening. Threads and X: morning, lunch and the way home.
  */
 const CANDIDATES: Record<Platform, number[]> = {
   linkedin: [8, 9, 10, 12, 13, 17],
   instagram: [9, 12, 13, 18, 19, 20, 21],
+  threads: [8, 9, 12, 13, 17, 18, 20],
+  x: [8, 9, 12, 13, 17, 18, 20],
 };
 /** Second and third post of a day: later, so the posts do not compete with each other. */
-const LATER_HOUR: Record<Platform, number[]> = { linkedin: [13, 17], instagram: [13, 20] };
+const LATER_HOUR: Record<Platform, number[]> = { linkedin: [13, 17], instagram: [13, 20], threads: [13, 18], x: [13, 18] };
 const DEFAULT_HOUR: Record<Platform, number[]> = {
   //          Sun Mon Tue Wed Thu Fri Sat
   linkedin: [9, 9, 8, 9, 8, 10, 10],
   instagram: [12, 19, 19, 19, 19, 13, 12],
+  threads: [11, 9, 9, 9, 9, 9, 11],
+  x: [11, 9, 9, 9, 9, 9, 11],
 };
 /** Learning starts once this many published posts on the platform have engagement numbers. */
 const MIN_SAMPLES = 8;

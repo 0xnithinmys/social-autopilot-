@@ -96,8 +96,8 @@ export async function sendCode(userId: string, email: string, kind: "verify" | "
   );
   await sendMail({
     to: email, code,
-    subject: kind === "verify" ? `${code} is your Kite code` : `${code} is your code to set a new Kite password`,
-    lines: [kind === "verify" ? "Welcome to Kite. Enter this code to confirm your email address:" : "Enter this code to choose a new password:", "It works for 15 minutes. If you did not ask for it, you can ignore this email."],
+    subject: kind === "verify" ? `${code} is your Guava Kite code` : `${code} is your code to set a new Guava Kite password`,
+    lines: [kind === "verify" ? "Welcome to Guava Kite. Enter this code to confirm your email address:" : "Enter this code to choose a new password:", "It works for 15 minutes. If you did not ask for it, you can ignore this email."],
   });
 }
 

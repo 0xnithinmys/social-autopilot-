@@ -20,4 +20,4 @@ export function metricsLine(m: Record<string, number> | null | undefined): strin
   return parts.join(" · ") || "-";
 }
 
-export const PLATFORM_LABEL = { linkedin: "LinkedIn", instagram: "Instagram" } as const;
+export const PLATFORM_LABEL = { linkedin: "LinkedIn", instagram: "Instagram", threads: "Threads", x: "X" } as const;

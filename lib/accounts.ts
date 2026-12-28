@@ -63,11 +63,16 @@ export async function saveAccount(a: Account): Promise<void> {
   );
 }
 
+/** X without its paid API: only the username is known. Kite writes the post and the customer publishes it with one tap. */
+export const byHand = (a: { meta?: Record<string, unknown> | null } | null | undefined) => a?.meta?.byHand === true;
+export const saveXHandle = (name: string) =>
+  saveAccount({ platform: "x", accountId: name.toLowerCase(), accountName: `@${name}`, accessToken: "none", refreshToken: null, expiresAt: null, refreshExpiresAt: null, meta: { byHand: true } });
+
 export async function deleteAccount(platform: Platform): Promise<void> {
   await q("DELETE FROM accounts WHERE workspace_id = $1 AND platform = $2", [wid(), platform]);
 }
 
-/** mode: LinkedIn "page" or "person". */
+/** mode: LinkedIn "page" or "person", or the PKCE secret of an X sign-in. */
 export async function newOAuthState(platform: Platform, mode: string | null = null): Promise<string> {
   const state = randomToken();
   await q("DELETE FROM oauth_states WHERE created_at < now() - interval '1 hour'");

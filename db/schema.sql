@@ -160,6 +160,11 @@ CREATE TABLE IF NOT EXISTS posts (
 );
 -- The customer's own PDF, posted instead of drawn pages.
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS pdf_id uuid REFERENCES images(id) ON DELETE SET NULL;
+-- X and Threads were added in December 2026.
+ALTER TABLE accounts DROP CONSTRAINT IF EXISTS accounts_platform_check;
+ALTER TABLE accounts ADD CONSTRAINT accounts_platform_check CHECK (platform IN ('linkedin', 'instagram', 'threads', 'x'));
+ALTER TABLE posts DROP CONSTRAINT IF EXISTS posts_platform_check;
+ALTER TABLE posts ADD CONSTRAINT posts_platform_check CHECK (platform IN ('linkedin', 'instagram', 'threads', 'x'));
 CREATE INDEX IF NOT EXISTS posts_due_idx ON posts (status, scheduled_at);
 CREATE INDEX IF NOT EXISTS posts_ws_idx ON posts (workspace_id, day DESC);
 

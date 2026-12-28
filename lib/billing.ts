@@ -146,7 +146,7 @@ export async function failPayment(orderId: string, why: string): Promise<void> {
     if (row.status === "failed") return autoFailed(row.email, why);
     if (!row.first) return;
     await log("warn", "The bank declined the automatic recharge; it is tried again over the next days", { reason: why });
-    await mailQuietly({ to: row.email, subject: "Your bank declined the Kite recharge", lines: ["The automatic recharge did not go through yet. It is tried again over the next days.", "Please check that the account or card has enough money."], button: { label: "See billing", path: "/billing" } });
+    await mailQuietly({ to: row.email, subject: "Your bank declined the Guava Kite recharge", lines: ["The automatic recharge did not go through yet. It is tried again over the next days.", "Please check that the account or card has enough money."], button: { label: "See billing", path: "/billing" } });
   });
 }
 
@@ -154,7 +154,7 @@ async function autoFailed(email: string, why: string) {
   // Two failures in a row switch it off: a cancelled or empty account must not be tried forever.
   const b = await q1<{ fails: number; auto_on: boolean }>("UPDATE billing SET fails = fails + 1, auto_on = auto_on AND fails + 1 < 2, last_error = $2, updated_at = now() WHERE workspace_id = $1 RETURNING fails, auto_on", [wid(), why.slice(0, 300)]);
   await log("warn", b?.auto_on ? "Automatic recharge failed; Kite tries once more tomorrow" : "Automatic recharge failed twice and is now off", { reason: why });
-  await mailQuietly({ to: email, subject: "Your Kite recharge did not go through", lines: [b?.auto_on ? "The automatic recharge failed. We will try once more tomorrow." : "The automatic recharge failed twice, so we switched it off.", "To keep your posts going out, you can recharge yourself in a minute."], button: { label: "Recharge now", path: "/billing" } });
+  await mailQuietly({ to: email, subject: "Your Guava Kite recharge did not go through", lines: [b?.auto_on ? "The automatic recharge failed. We will try once more tomorrow." : "The automatic recharge failed twice, so we switched it off.", "To keep your posts going out, you can recharge yourself in a minute."], button: { label: "Recharge now", path: "/billing" } });
 }
 
 const mailQuietly = (m: Parameters<typeof sendMail>[0]) => sendMail(m).catch((e) => console.error("[mail]", errMsg(e)));
@@ -181,7 +181,7 @@ export async function keepToppedUp(plan: Plan, today: string, platforms: number,
   if (who.reminded) return;
   await q("UPDATE workspaces SET low_mail_at = now() WHERE id = $1", [wid()]);
   await log("warn", "Credits are running low. Recharge to keep posting.");
-  await mailQuietly({ to: who.email, subject: "Your Kite credits are running low", lines: [`Hi ${who.name}, you have ${await balance()} credits left. That is less than your next few posts need.`, "Recharge now, or turn on automatic recharge so your posts never stop."], button: { label: "Recharge", path: "/billing" } });
+  await mailQuietly({ to: who.email, subject: "Your Guava Kite credits are running low", lines: [`Hi ${who.name}, you have ${await balance()} credits left. That is less than your next few posts need.`, "Recharge now, or turn on automatic recharge so your posts never stop."], button: { label: "Recharge", path: "/billing" } });
 }
 
 async function chargeSaved(b: Billing, pack: PackId, email: string): Promise<void> {
@@ -216,7 +216,7 @@ async function chargeSaved(b: Billing, pack: PackId, email: string): Promise<voi
     asked = true;
     await rzp("/payments/create/recurring", {
       email, contact: b.contact ?? "", amount: total, currency: "INR", order_id: order.id, customer_id: b.customer_id, token: b.token_id, recurring: true,
-      description: `Kite ${PACKS[pack].name}: ${PACKS[pack].credits} credits`, notes: { payment: row.id }, ...(b.method === "upi" ? { method: "upi" } : {}),
+      description: `Guava Kite ${PACKS[pack].name}: ${PACKS[pack].credits} credits`, notes: { payment: row.id }, ...(b.method === "upi" ? { method: "upi" } : {}),
     });
     await log("info", `Automatic recharge started: ${rupees(total)} for ${PACKS[pack].credits} credits. Your bank sends a notice first and the money moves in 1 to 2 days.`);
   } catch (e) {

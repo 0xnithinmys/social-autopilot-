@@ -30,7 +30,8 @@ export async function todos(): Promise<Todo[]> {
   for (const p of activePlatforms()) {
     const c = conns.find((x) => x.platform === p);
     const days = daysUntil(c?.expires_at);
-    if (!c) out.push({ id: `connect-${p}`, tone: "plain", title: `Connect ${PLATFORM_LABEL[p]}`, text: "Until then your posts wait as drafts.", label: "Connect", href: "/settings" });
+    // One connected platform is enough. The others are offered in Settings.
+    if (!c) (conns.length || p !== activePlatforms()[0]) || out.push({ id: `connect-${p}`, tone: "plain", title: `Connect ${PLATFORM_LABEL[p]}`, text: "Until then your posts wait as drafts.", label: "Connect", href: "/settings" });
     else if (days !== null && days < 0) out.push({ id: `expired-${p}`, tone: "bad", title: `${PLATFORM_LABEL[p]} needs a new sign-in`, text: "Your posts cannot go out until you connect again.", label: "Reconnect", href: "/settings" });
     else if (days !== null && days < 10 && !c.has_refresh && p === "linkedin") out.push({ id: `soon-${p}`, tone: "plain", title: `${PLATFORM_LABEL[p]} access ends in ${days} ${days === 1 ? "day" : "days"}`, text: "Sign in once more to keep posting.", label: "Reconnect", href: "/settings" });
   }
@@ -42,7 +43,7 @@ export async function todos(): Promise<Todo[]> {
 }
 
 const NEWS = `
-  SELECT 'p' || id AS id, 'published' AS kind, CASE platform WHEN 'instagram' THEN 'Published on Instagram' ELSE 'Published on LinkedIn' END AS title, topic->>'title' AS text, '/posts/' || id AS href, published_at AS at FROM posts WHERE workspace_id = $1 AND status = 'published'
+  SELECT 'p' || id AS id, 'published' AS kind, CASE platform WHEN 'instagram' THEN 'Published on Instagram' WHEN 'threads' THEN 'Published on Threads' WHEN 'x' THEN 'Published on X' ELSE 'Published on LinkedIn' END AS title, topic->>'title' AS text, '/posts/' || id AS href, published_at AS at FROM posts WHERE workspace_id = $1 AND status = 'published'
   UNION ALL SELECT 'w' || id, 'ready', CASE status WHEN 'draft' THEN 'Draft ready' ELSE 'Post written and scheduled' END, topic->>'title', '/posts/' || id, created_at FROM posts WHERE workspace_id = $1 AND status IN ('draft', 'scheduled')
   UNION ALL SELECT 'm' || id, 'paid', credits || ' credits added', CASE kind WHEN 'auto' THEN 'Automatic recharge' ELSE 'Thank you for your recharge' END, '/billing', paid_at FROM payments WHERE workspace_id = $1 AND status = 'paid'
   UNION ALL SELECT 'c' || id, 'refund', delta || CASE reason WHEN 'refund' THEN ' credits returned' ELSE ' credits added' END, note, '/billing', created_at FROM credit_ledger WHERE workspace_id = $1 AND reason IN ('refund', 'gift', 'welcome')

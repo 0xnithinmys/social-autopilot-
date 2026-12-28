@@ -1,16 +1,15 @@
 import "server-only";
-import { type Account, saveAccount, secondsFromNow } from "../accounts";
+import { type Account, getAccount, saveAccount, secondsFromNow } from "../accounts";
 import { appUrl, env, envOr } from "../env";
 
-// Instagram API with Instagram Login: needs an Instagram Business or Creator account (no Facebook Page required)
-// and a Meta app approved for instagram_business_content_publish.
+// Instagram API with Unified Login, the only one Meta gives new apps since autumn 2026. The customer signs in with Instagram or
+// Facebook and picks a business portfolio and an Instagram Business or Creator account. No Facebook Page is needed.
+// What Kite asks for is not set here but in the login configuration at Meta (INSTAGRAM_CONFIG_ID).
 // The *_BASE overrides exist only for automated tests against a mock server. Leave them unset in production.
-const AUTH_URL = () => `${envOr("INSTAGRAM_OAUTH_BASE", "https://www.instagram.com/oauth")}/authorize`;
-const SHORT_TOKEN_URL = () => `${envOr("INSTAGRAM_TOKEN_BASE", "https://api.instagram.com/oauth")}/access_token`;
-const GRAPH_BASE = () => envOr("INSTAGRAM_GRAPH_BASE", "https://graph.instagram.com");
-const SCOPES = ["instagram_business_basic", "instagram_business_content_publish", "instagram_business_manage_insights"];
+const AUTH_URL = () => `${envOr("INSTAGRAM_OAUTH_BASE", "https://www.facebook.com/dialog")}/oauth`;
+const GRAPH_BASE = () => envOr("INSTAGRAM_GRAPH_BASE", "https://graph.facebook.com");
 
-const version = () => envOr("INSTAGRAM_GRAPH_VERSION", "v23.0");
+const version = () => envOr("INSTAGRAM_GRAPH_VERSION", "v27.0");
 export const redirectUri = () => `${appUrl()}/api/auth/instagram/callback`;
 
 async function json<T>(res: Response, what: string): Promise<T> {
@@ -21,105 +20,99 @@ async function json<T>(res: Response, what: string): Promise<T> {
 
 export function authorizeUrl(state: string): string {
   const u = new URL(AUTH_URL());
-  u.searchParams.set("client_id", env("INSTAGRAM_APP_ID"));
+  u.searchParams.set("client_id", env("META_APP_ID"));
+  u.searchParams.set("config_id", env("INSTAGRAM_CONFIG_ID"));
   u.searchParams.set("redirect_uri", redirectUri());
   u.searchParams.set("response_type", "code");
-  u.searchParams.set("scope", SCOPES.join(","));
+  // Always offers both Instagram and Facebook, also to people who are signed in to Facebook.
+  u.searchParams.set("prompt", "login");
   u.searchParams.set("state", state);
   return u.toString();
 }
 
+export type Choice = { id: string; username: string };
+
 export async function completeAuth(code: string): Promise<void> {
-  // 1. Code -> short-lived token (1 hour)
-  const short = await json<{ access_token?: string; data?: { access_token: string }[] }>(
-    await fetch(SHORT_TOKEN_URL(), {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        client_id: env("INSTAGRAM_APP_ID"),
-        client_secret: env("INSTAGRAM_APP_SECRET"),
-        grant_type: "authorization_code",
-        redirect_uri: redirectUri(),
-        code: code.replace(/#_$/, ""),
-      }),
-    }),
-    "token exchange",
-  );
-  const shortToken = short.access_token ?? short.data?.[0]?.access_token;
-  if (!shortToken) throw new Error("Instagram returned no access token.");
-
-  // 2. Short-lived -> long-lived token (60 days, refreshable)
-  const long = await json<{ access_token: string; expires_in: number }>(
-    await fetch(`${GRAPH_BASE()}/access_token?${new URLSearchParams({ grant_type: "ig_exchange_token", client_secret: env("INSTAGRAM_APP_SECRET"), access_token: shortToken })}`),
-    "long-lived token",
-  );
-
-  // 3. The professional account the token belongs to
-  const me = await json<{ user_id: string; username: string; account_type?: string }>(
-    await fetch(`${GRAPH_BASE()}/${version()}/me?${new URLSearchParams({ fields: "user_id,username,account_type", access_token: long.access_token })}`),
-    "profile",
-  );
-
+  const graph = async <T>(path: string, params: Record<string, string>, what: string) => json<T>(await fetch(`${GRAPH_BASE()}/${version()}/${path}?${new URLSearchParams(params)}`), what);
+  // The access belongs to the customer's business portfolio, so it stays when the person who signed in leaves.
+  const t = await graph<{ access_token: string; expires_in?: number }>("oauth/access_token", { client_id: env("META_APP_ID"), client_secret: env("META_APP_SECRET"), redirect_uri: redirectUri(), code }, "sign-in");
+  const access_token = t.access_token;
+  const { data = [] } = await graph<{ data?: Choice[] }>("me/assigned_instagram_accounts", { fields: "id,username", access_token }, "accounts");
+  const accounts = data.map(({ id, username }) => ({ id, username }));
+  if (!accounts.length) throw new Error("No Instagram account was shared. Connect again and choose your Instagram Business or Creator account.");
+  const me = await graph<{ client_business_id?: string }>("me", { fields: "client_business_id", access_token }, "business").catch(() => null);
+  // Connecting again keeps the account that was chosen before.
+  const before = (await getAccount("instagram"))?.accountId;
+  const use = accounts.find((x) => x.id === before) ?? accounts[0];
   await saveAccount({
-    platform: "instagram",
-    accountId: me.user_id,
-    accountName: `@${me.username}`,
-    accessToken: long.access_token,
-    refreshToken: null,
-    expiresAt: secondsFromNow(long.expires_in),
-    refreshExpiresAt: null,
-    meta: { accountType: me.account_type ?? null },
+    platform: "instagram", accountId: use.id, accountName: `@${use.username}`, accessToken: access_token, refreshToken: null,
+    expiresAt: secondsFromNow(t.expires_in), refreshExpiresAt: null, meta: { accounts, businessId: me?.client_business_id ?? null },
   });
 }
 
-/** Long-lived tokens last 60 days and can be refreshed once they are at least a day old. */
-export async function refreshIfNeeded(a: Account, withinDays = 10): Promise<"ok" | "refreshed"> {
-  if (!a.expiresAt || a.expiresAt.getTime() - Date.now() > withinDays * 86_400_000) return "ok";
-  const t = await json<{ access_token: string; expires_in: number }>(
-    await fetch(`${GRAPH_BASE()}/refresh_access_token?${new URLSearchParams({ grant_type: "ig_refresh_token", access_token: a.accessToken })}`),
-    "token refresh",
-  );
-  await saveAccount({ ...a, accessToken: t.access_token, expiresAt: secondsFromNow(t.expires_in) });
-  return "refreshed";
+/** One sign-in can share several Instagram accounts. Kite posts as one of them. */
+export async function selectAccount(id: string): Promise<void> {
+  const a = await getAccount("instagram");
+  const use = (a?.meta.accounts as Choice[] | undefined)?.find((x) => x.id === id);
+  if (a && use) await saveAccount({ ...a, accountId: use.id, accountName: `@${use.username}` });
+}
+
+/** The configuration at Meta gives access without an end date. If it is ever set to 60 days, the customer signs in again. */
+export async function refreshIfNeeded(a: Account, withinDays = 10): Promise<"ok" | "needs-reconnect"> {
+  return !a.expiresAt || a.expiresAt.getTime() - Date.now() > withinDays * 86_400_000 ? "ok" : "needs-reconnect";
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Publishes a single-image post. imageUrl must be a public JPEG URL Instagram can fetch. */
-export async function publish(a: Account, caption: string, imageUrl: string, altText: string): Promise<{ id: string; url: string }> {
-  const base = `${GRAPH_BASE()}/${version()}/${a.accountId}`;
-  const create = (withAlt: boolean) =>
-    fetch(`${base}/media`, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        image_url: imageUrl,
-        caption,
-        ...(withAlt && altText ? { alt_text: altText.slice(0, 1000) } : {}),
-        access_token: a.accessToken,
-      }),
-    });
-  // Alt text is sent when the API version accepts it; otherwise the post goes out without it.
-  let first = await create(true);
-  if (first.status === 400 && /alt_text/i.test(await first.clone().text())) first = await create(false);
-  const container = await json<{ id: string }>(first, "create media");
-
-  // Instagram downloads and processes the image asynchronously.
+/** Instagram downloads and processes a picture in its own time. */
+async function processed(a: Account, id: string): Promise<void> {
   for (let i = 0; i < 20; i++) {
     const s = await json<{ status_code?: string; status?: string }>(
-      await fetch(`${GRAPH_BASE()}/${version()}/${container.id}?${new URLSearchParams({ fields: "status_code,status", access_token: a.accessToken })}`),
+      await fetch(`${GRAPH_BASE()}/${version()}/${id}?${new URLSearchParams({ fields: "status_code,status", access_token: a.accessToken })}`),
       "media status",
     );
-    if (s.status_code === "FINISHED") break;
+    if (s.status_code === "FINISHED") return;
     if (s.status_code === "ERROR" || s.status_code === "EXPIRED") throw new Error(`Instagram could not process the image: ${s.status ?? s.status_code}`);
     await sleep(3000);
+  }
+  throw new Error("Instagram is still processing the image. Kite tries again soon.");
+}
+
+/** The most pictures Kite puts in one post. */
+export const MAX_IMAGES = 10;
+
+/** Publishes one image, or several to swipe through. The addresses must be public JPEGs that Instagram can fetch. */
+export async function publish(a: Account, caption: string, imageUrls: string[], altText: string): Promise<{ id: string; url: string }> {
+  if (!imageUrls.length) throw new Error("Instagram posts need an image.");
+  if (!imageUrls.every((u) => u.startsWith("https://"))) throw new Error("Instagram can only fetch pictures from a public https address. This works once Kite is online.");
+  const base = `${GRAPH_BASE()}/${version()}/${a.accountId}`;
+  const container = async (fields: Record<string, string>, alt = "") => {
+    const create = (more: Record<string, string>) =>
+      fetch(`${base}/media`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ ...fields, ...more, access_token: a.accessToken }),
+      });
+    let res = await create(alt ? { alt_text: alt.slice(0, 1000) } : {});
+    // Alt text is sent when the API version accepts it; otherwise the post goes out without it.
+    if (alt && res.status === 400 && /alt_text/i.test(await res.clone().text())) res = await create({});
+    const { id } = await json<{ id: string }>(res, "create media");
+    await processed(a, id);
+    return id;
+  };
+  let creation: string;
+  if (imageUrls.length === 1) creation = await container({ image_url: imageUrls[0], caption }, altText);
+  else {
+    const children: string[] = [];
+    for (const [i, u] of imageUrls.slice(0, MAX_IMAGES).entries()) children.push(await container({ image_url: u, is_carousel_item: "true" }, i ? "" : altText));
+    creation = await container({ media_type: "CAROUSEL", children: children.join(","), caption });
   }
 
   const published = await json<{ id: string }>(
     await fetch(`${base}/media_publish`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ creation_id: container.id, access_token: a.accessToken }),
+      body: new URLSearchParams({ creation_id: creation, access_token: a.accessToken }),
     }),
     "publish",
   );

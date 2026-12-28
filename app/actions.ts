@@ -18,12 +18,17 @@ import { addTopics, cleanUrl, makeTopics, saveLogo, tidyLogo } from "@/lib/onboa
 import { changeLayout, connectedPlatforms, deletePost, editPost, publishNow, replan, rewrite, schedulePost, skipPost, writeDraft, writeNext } from "@/lib/pipeline";
 import { addPhoto, describePhotos, type Photo, removePhoto } from "@/lib/photos";
 import { cleanPlan, describePlan, type Plan } from "@/lib/plan";
+import { selectAccount as selectInstagram } from "@/lib/platforms/instagram";
 import { selectOrganization } from "@/lib/platforms/linkedin";
 import { creditsFor, isKind, type Kind, maxPhotos } from "@/lib/pricing";
 import { localParts, zonedToUtc } from "@/lib/schedule";
 import { isLayout } from "@/lib/studio/catalog";
 import { inWorkspace, wid } from "@/lib/tenant";
-import type { Platform } from "@/lib/types";
+import { type Platform, PLATFORMS } from "@/lib/types";
+import { BODY_MAX, bodyLength, hasLink } from "@/lib/xtext";
+import { byHand, getAccount, saveXHandle } from "@/lib/accounts";
+import { activePlatforms, platformConfigured } from "@/lib/env";
+import { markPosted } from "@/lib/pipeline";
 
 export type ActionState = { ok?: string; error?: string } | null;
 const isId = (x: unknown): x is string => typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x);
@@ -168,6 +173,7 @@ export async function publishPostNow(id: string, _prev: ActionState): Promise<Ac
     const p = isId(id) ? await q1<{ platform: Platform }>("SELECT platform FROM posts WHERE id = $1 AND workspace_id = $2", [id, wid()]) : null;
     if (!p) return { error: "That post no longer exists." };
     if (!(await connectedPlatforms()).includes(p.platform)) return { error: `Connect ${PLATFORM_LABEL[p.platform]} first, in Settings.` };
+    if (p.platform === "x" && byHand(await getAccount("x"))) return { error: "Press Post on X to publish this one yourself." };
     try {
       const r = await publishNow(id);
       revalidatePath("/", "layout");
@@ -182,7 +188,11 @@ export async function savePost(id: string, _prev: ActionState, form: FormData): 
   return withUser(async () => {
     const body = String(form.get("body") ?? "").replace(/\r\n/g, "\n").trim();
     if (!isId(id) || body.length < 10) return { error: "The post needs some text." };
-    if (body.length > 3000) return { error: `LinkedIn allows 3,000 characters. This has ${body.length}.` };
+    const p = await q1<{ platform: Platform }>("SELECT platform FROM posts WHERE id = $1 AND workspace_id = $2", [id, wid()]);
+    if (!p) return { error: "That post no longer exists." };
+    const [n, max] = [bodyLength(p.platform, body), BODY_MAX[p.platform]];
+    if (n > max) return { error: `${PLATFORM_LABEL[p.platform]} allows ${max.toLocaleString("en-IN")} characters. This has ${n.toLocaleString("en-IN")}.` };
+    if (p.platform === "x" && hasLink(body) && process.env.X_LINKS?.trim() !== "1" && !byHand(await getAccount("x"))) return { error: "Links in X posts are not available yet. Take the web address out." };
     const ok = await editPost(id, body);
     revalidatePath("/", "layout");
     return ok ? { ok: "Saved." } : { error: "This post can no longer be changed." };
@@ -197,6 +207,8 @@ export async function planPost(id: string, _prev: ActionState, form: FormData): 
     const at = zonedToUtc(m[1], Number(m[2]), Number(m[3]), brand.timeZone);
     if (at.getTime() < Date.now() + 60_000) return { error: "That time has passed. Choose a later one, or press Publish now." };
     if (at.getTime() > Date.now() + 90 * 86_400_000) return { error: "Choose a time in the next 90 days." };
+    const p = await q1<{ platform: Platform }>("SELECT platform FROM posts WHERE id = $1 AND workspace_id = $2", [id, wid()]);
+    if (p?.platform === "x" && byHand(await getAccount("x"))) return { error: "Kite cannot post on X by itself. Press Post on X when you are ready." };
     const ok = await schedulePost(id, at, Number(m[2]));
     revalidatePath("/", "layout");
     return ok ? { ok: `Scheduled for ${fmtTime(at, brand.timeZone)}.` } : { error: "This post can no longer be scheduled." };
@@ -296,16 +308,42 @@ export async function savePlanForm(_prev: ActionState, form: FormData): Promise<
   return { ok: `Saved: ${describePlan(r.plan)}.${r.moved ? ` ${r.moved} waiting ${r.moved === 1 ? "post was" : "posts were"} moved to the new time.` : ""}` };
 }
 
+/** The customer pressed "I posted it" on an X post. */
+export async function postedOnX(id: string, _prev: ActionState): Promise<ActionState> {
+  const ok = isId(id) && (await withUser(() => markPosted(id)));
+  revalidatePath("/", "layout");
+  return ok ? { ok: "Marked as published." } : { error: "This post can no longer be changed." };
+}
+
 // ---------- accounts ----------
+
+/** X without the paid API: the customer only tells us their username. No password, no sign-in. */
+export async function connectXHandle(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const name = String(form.get("handle") ?? "").trim().replace(/^(?:https?:\/\/)?(?:www\.)?(?:x|twitter)\.com\//i, "").replace(/^@/, "").replace(/[/?].*$/, "");
+  if (!/^[A-Za-z0-9_]{1,15}$/.test(name)) return { error: "Enter your X username, for example @yourbusiness" };
+  const ok = await withUser(async () => {
+    if (!activePlatforms().includes("x") || platformConfigured("x")) return false;
+    await saveXHandle(name);
+    await log("info", `Added X as @${name}`);
+    return true;
+  }, "verified");
+  revalidatePath("/", "layout");
+  return ok ? { ok: `Added @${name}.` } : { error: "X is not open yet." };
+}
 
 export async function disconnect(platform: Platform, _prev: ActionState): Promise<ActionState> {
   await withUser(async () => {
-    if (platform !== "linkedin" && platform !== "instagram") return;
+    if (!PLATFORMS.includes(platform)) return;
     await deleteAccount(platform);
     await log("info", `Disconnected ${PLATFORM_LABEL[platform]}`);
   });
   revalidatePath("/", "layout");
   return { ok: `${PLATFORM_LABEL[platform]} is disconnected.` };
+}
+
+export async function chooseInstagramAccount(form: FormData) {
+  await withUser(() => selectInstagram(String(form.get("id") ?? "")));
+  revalidatePath("/settings");
 }
 
 export async function chooseLinkedInPage(form: FormData) {
@@ -401,7 +439,7 @@ export async function giftCredits(_prev: ActionState, form: FormData): Promise<A
   const ws = form.get("workspace");
   const n = Math.round(Number(form.get("credits")));
   if (!isId(ws) || !(n >= 1 && n <= 5000)) return { error: "Enter 1 to 5,000 credits." };
-  await addCredits(ws, n, "gift", crypto.randomUUID(), String(form.get("note") ?? "").trim().slice(0, 120) || "Gift from Kite");
+  await addCredits(ws, n, "gift", crypto.randomUUID(), String(form.get("note") ?? "").trim().slice(0, 120) || "Gift from Guava Kite");
   revalidatePath("/admin");
   return { ok: `${n} credits added.` };
 }

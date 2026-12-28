@@ -29,9 +29,9 @@ export default function Header({ name, email, admin, plan, platforms }: { name: 
     <>
       <header className="top">
         <div className="top-in">
-          <Link href="/" className="logo" aria-label="Kite beta, home">
+          <Link href="/" className="logo" aria-label="Guava Kite beta, home">
             <KiteMark size={30} />
-            Kite
+            Guava Kite
             <Beta />
           </Link>
           <nav aria-label="Main">
